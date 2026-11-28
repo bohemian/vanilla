@@ -117,6 +117,18 @@ jobs:
           path: build/libs/*.jar
           retention-days: 14
 
+      - name: Generate SBOM
+        run: ./gradlew cyclonedxBom
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v5
+        with:
+          name: sbom
+          path: |
+            build/reports/bom.json
+            build/reports/bom.xml
+          retention-days: 90
+
       - name: Upload analysis reports
         if: always()  # upload even when tests or analysis steps fail, so reports are inspectable
         uses: actions/upload-artifact@v5
@@ -460,7 +472,13 @@ jobs:
           docker push ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
           docker push ghcr.io/bohemian/vanilla-bb:latest
 
-      - name: Create GitHub release and attach OpenAPI spec
+      - name: Download SBOM
+        uses: actions/download-artifact@v5
+        with:
+          name: sbom
+          path: build/reports/
+
+      - name: Create GitHub release and attach OpenAPI spec and SBOM
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -468,7 +486,9 @@ jobs:
           gh release create "$TAG" \
             --title "$TAG" \
             --generate-notes \
-            "build/docs/openapi/openapi.json#openapi.json"
+            "build/docs/openapi/openapi.json#openapi.json" \
+            "build/reports/bom.json#sbom.json" \
+            "build/reports/bom.xml#sbom.xml"
 
   # Smoke-test the published image by spinning it up with Docker Compose and hitting
   # the health endpoint.  Runs only after a successful publish so the image is in GHCR.

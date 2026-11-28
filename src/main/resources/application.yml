@@ -13,14 +13,19 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info  # expose /actuator/health and /actuator/info over HTTP
+        include: health,info,prometheus  # prometheus exposes /actuator/prometheus for Prometheus scraping
   health:
     livenessState:
       enabled: true
     readinessState:
       enabled: true
 
+server:
+  shutdown: graceful  # drain in-flight requests before stopping; pairs with spring.lifecycle.timeout-per-shutdown-phase
+
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   datasource:
     driverClassName: org.postgresql.Driver
   flyway:

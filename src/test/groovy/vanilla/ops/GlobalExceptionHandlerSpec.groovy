@@ -1,4 +1,4 @@
-package vanilla.controller
+package vanilla.ops
 
 import org.springframework.http.HttpStatus
 import spock.lang.Specification

@@ -18,6 +18,9 @@ plugins {
     id 'org.springdoc.openapi-gradle-plugin' version '1.9.0'
     // Generates a typed Java client from openapi.json; published as vanilla-client to GitHub Packages.
     id 'org.openapi.generator' version '7.10.0'
+    // Generates a CycloneDX SBOM (bom.json + bom.xml) listing all runtime dependencies.
+    // Consumed by security tools, licence compliance scanners, and supply-chain auditors.
+    id 'org.cyclonedx.bom' version '1.10.0'
 }
 
 spotless {
@@ -231,6 +234,15 @@ dependencies {
     // injection flaws, weak cryptography, XXE, path traversal, and more.
     // No code changes required — SpotBugs picks it up automatically at analysis time.
     spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.13.0'
+
+    // Prometheus metrics — exposes /actuator/prometheus for scraping by Prometheus.
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+
+    // OpenTelemetry distributed tracing — bridges Micrometer Observation API to OTel spans
+    // and exports them via OTLP to any compatible collector (Jaeger, Tempo, etc.).
+    // Configure OTLP endpoint with: management.otlp.tracing.endpoint=http://collector:4318/v1/traces
+    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
+    runtimeOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
 
     // JBehave black-box tests — run against a live app outside the check lifecycle.
     // JBehave 5.0 is JUnit 5-native (JupiterStories); no JUnit 4 / vintage engine needed.

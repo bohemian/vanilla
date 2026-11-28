@@ -1,9 +1,11 @@
-package vanilla.controller;
+package vanilla.ops;
 
 import static org.springframework.http.HttpStatus.*;
 
 import java.net.URI;
 import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +20,8 @@ import org.springframework.web.context.request.WebRequest;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
   @ExceptionHandler(IllegalArgumentException.class)
   public ProblemDetail handleIllegalArgumentException(
       IllegalArgumentException ex, WebRequest request) {
@@ -31,6 +35,7 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ProblemDetail handleGenericException(Exception ex, WebRequest request) {
+    log.error("Unhandled exception", ex);
     return problemDetail(ex);
   }
 
