@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fail fast on formatting violations before the commit lands.
+# Fail fast on formatting violations and secret leaks before the commit lands.
 # Bypass with: git commit --no-verify
 
 set -euo pipefail
@@ -11,4 +11,19 @@ else
   echo ""
   echo "❌ Formatting violations found. Run 'make format' (or ./gradlew spotlessApply) then re-stage."
   exit 1
+fi
+
+echo "🔑 Scanning staged files for secrets..."
+if command -v gitleaks &>/dev/null; then
+  if gitleaks protect --staged --redact --no-banner 2>/dev/null; then
+    echo "✅ No secrets detected."
+  else
+    echo ""
+    echo "❌ Potential secret detected in staged files. Review the output above."
+    echo "   To allow a false positive: add a '# gitleaks:allow' comment on the offending line."
+    echo "   To bypass (use with care): git commit --no-verify"
+    exit 1
+  fi
+else
+  echo "⚠️  gitleaks not installed — secret scan skipped. Install: https://github.com/gitleaks/gitleaks#installing"
 fi

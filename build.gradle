@@ -18,6 +18,9 @@ plugins {
     id 'org.springdoc.openapi-gradle-plugin' version '1.9.0'
     // Generates a typed Java client from openapi.json; published as vanilla-client to GitHub Packages.
     id 'org.openapi.generator' version '7.10.0'
+    // Error Prone: Google's javac plugin that catches bugs at compile time (null dereferences,
+    // common API misuse, incorrect equals/hashCode, etc.).  Runs automatically during compileJava.
+    id 'net.ltgt.errorprone' version '4.1.0'
     // Generates a CycloneDX SBOM (bom.json + bom.xml) listing all runtime dependencies.
     // Consumed by security tools, licence compliance scanners, and supply-chain auditors.
     id 'org.cyclonedx.bom' version '1.10.0'
@@ -65,6 +68,17 @@ pmdMain {
 }
 
 pmdTest { enabled = false }
+
+tasks.withType(JavaCompile).configureEach {
+    options.errorprone {
+        // Don't report issues in Lombok-generated code
+        disableWarningsInGeneratedCode = true
+        // Test code — warn only; keeps test compilation fast and noise-free
+        if (name.contains('Test')) {
+            allErrorsAsWarnings = true
+        }
+    }
+}
 
 jacoco {
     toolVersion = '0.8.12'
@@ -234,6 +248,8 @@ dependencies {
     // injection flaws, weak cryptography, XXE, path traversal, and more.
     // No code changes required — SpotBugs picks it up automatically at analysis time.
     spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.13.0'
+
+    errorprone 'com.google.errorprone:error_prone_core:2.36.0'
 
     // Prometheus metrics — exposes /actuator/prometheus for scraping by Prometheus.
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'

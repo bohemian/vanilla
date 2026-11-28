@@ -3,19 +3,21 @@ package vanilla;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class Utils {
   String toSentenceCase(Enum<?> enumInstance) {
     String name = enumInstance.name();
-    return name.charAt(0) + name.substring(1).replace("_", " ").toLowerCase();
+    return name.charAt(0) + name.substring(1).replace("_", " ").toLowerCase(Locale.ROOT);
   }
 
   public List<String> decodeJWT(String jwt) {
     try {
       // Split the JWT into its three parts
-      String[] parts = jwt.split("\\.");
+      // -1 limit preserves trailing empty strings — avoids StringSplitter's surprising truncation
+      String[] parts = jwt.split("\\.", -1);
 
       if (parts.length != 3) {
         throw new IllegalArgumentException("Invalid JWT format");

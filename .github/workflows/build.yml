@@ -25,6 +25,13 @@ jobs:
           # the Spotless formatting commit back to the branch.
           ref: ${{ github.head_ref || github.ref_name }}
 
+      # Scan for secrets before any compilation or artifact production.
+      # Findings fail the build; false positives can be suppressed with # gitleaks:allow
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # Spotless (google-java-format) requires Java 21+. We run it first on 21,
       # then switch to 25 for the actual build and tests.
       - name: Set up Java 21 (for Spotless)
