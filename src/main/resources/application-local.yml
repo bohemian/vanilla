@@ -1,4 +1,7 @@
 logging:
+  structured:
+    format:
+      console: ""  # plain-text console output for local development; JSON is enabled by default in application.yml
   level:
     org.flywaydb: DEBUG
     org.springframework.jdbc: DEBUG

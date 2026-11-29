@@ -1,4 +1,7 @@
 logging:
+  structured:
+    format:
+      console: logstash  # JSON output consumed by log aggregators (Loki, ELK, CloudWatch, etc.)
   level:
     org.flywaydb: DEBUG
     org.springframework.jdbc: DEBUG
@@ -24,6 +27,8 @@ server:
   shutdown: graceful  # drain in-flight requests before stopping; pairs with spring.lifecycle.timeout-per-shutdown-phase
 
 spring:
+  application:
+    name: vanilla  # included in every structured log line as the "service" / "app" field
   lifecycle:
     timeout-per-shutdown-phase: 30s
   datasource:
