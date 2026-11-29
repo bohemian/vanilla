@@ -17,6 +17,18 @@ management:
     web:
       exposure:
         include: health,info,prometheus  # prometheus exposes /actuator/prometheus for Prometheus scraping
+  tracing:
+    sampling:
+      probability: 1.0  # 100% in dev/CI; override in production via MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+    baggage:
+      correlation:
+        fields:
+          - requestId  # copies requestId baggage into MDC → emitted in every log line during the request
+      remote-fields:
+        - requestId    # propagates requestId as W3C baggage header to downstream services
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
   health:
     livenessState:
       enabled: true
