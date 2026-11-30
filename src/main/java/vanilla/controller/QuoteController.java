@@ -1,7 +1,6 @@
 package vanilla.controller;
 
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,12 +11,15 @@ import vanilla.service.QuoteService;
 
 @RestController
 public class QuoteController {
-  @Autowired private QuoteService quoteService;
 
-  // TODO fix this ugly @Autowired - should use constructor injection
+  private final QuoteService quoteService;
+
+  public QuoteController(QuoteService quoteService) {
+    this.quoteService = quoteService;
+  }
+
   @PostMapping(value = "/quote", consumes = MediaType.APPLICATION_JSON_VALUE)
   public Quote getQuote(@Valid @RequestBody QuoteParams params) {
-    System.out.println("Getting quote for params: " + params);
     return quoteService.getQuote(params);
   }
 }

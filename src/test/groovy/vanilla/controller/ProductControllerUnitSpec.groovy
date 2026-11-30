@@ -43,7 +43,7 @@ class ProductControllerUnitSpec extends Specification {
         productService.updateProduct('W1', 'Updated Name', 999) >> Optional.of(updated)
 
         when:
-        def response = controller.updateProduct('W1', new ProductRequest('W1', 'Updated Name', 999))
+        def response = controller.updateProduct('W1', new ProductUpdateRequest('Updated Name', 999))
 
         then:
         response.statusCode.value() == 200
@@ -56,7 +56,7 @@ class ProductControllerUnitSpec extends Specification {
         productService.updateProduct('UNKNOWN', 'X', 0) >> Optional.empty()
 
         when:
-        def response = controller.updateProduct('UNKNOWN', new ProductRequest('UNKNOWN', 'X', 0))
+        def response = controller.updateProduct('UNKNOWN', new ProductUpdateRequest('X', 0))
 
         then:
         response.statusCode.value() == 404

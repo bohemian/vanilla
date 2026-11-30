@@ -126,4 +126,36 @@ class ProductControllerSpec extends AbstractIntegrationSpec {
         then:
         response.statusCode() == 404
     }
+
+    def "POST /products returns 400 when code is blank"() {
+        when:
+        def response = post("/products", '{"code":"","name":"Widget","priceCents":100}')
+
+        then:
+        response.statusCode() == 400
+    }
+
+    def "POST /products returns 400 when name is blank"() {
+        when:
+        def response = post("/products", '{"code":"T9","name":"","priceCents":100}')
+
+        then:
+        response.statusCode() == 400
+    }
+
+    def "POST /products returns 400 when priceCents is negative"() {
+        when:
+        def response = post("/products", '{"code":"T9","name":"Widget","priceCents":-1}')
+
+        then:
+        response.statusCode() == 400
+    }
+
+    def "GET /products returns 400 when maxPriceCents is negative"() {
+        when:
+        def response = get("/products?maxPriceCents=-1")
+
+        then:
+        response.statusCode() == 400
+    }
 }
