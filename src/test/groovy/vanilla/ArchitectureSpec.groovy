@@ -61,13 +61,17 @@ class ArchitectureSpec extends Specification {
 
     def "@RequestBody parameters in @RestController methods must be annotated with @Valid"() {
         given:
+        // Capture class literals outside the anonymous class — Groovy does not resolve
+        // imports inside anonymous inner class bodies the same way Java does.
+        Class requestBodyClass = RequestBody
+        Class validClass = Valid
         def condition = new ArchCondition<JavaMethod>("have @Valid on every @RequestBody parameter") {
             @Override
             void check(JavaMethod method, ConditionEvents events) {
                 method.parameters.each { param ->
-                    if (param.isAnnotatedWith(RequestBody) && !param.isAnnotatedWith(Valid)) {
+                    if (param.isAnnotatedWith(requestBodyClass) && !param.isAnnotatedWith(validClass)) {
                         events.add(SimpleConditionEvent.violated(method,
-                            "${method.fullName}: parameter '${param.name}' has @RequestBody but is missing @Valid"))
+                            "${method.fullName}: parameter ${param.index} (${param.rawType != null ? param.rawType.name : 'unknown'}) has @RequestBody but is missing @Valid"))
                     }
                 }
             }
