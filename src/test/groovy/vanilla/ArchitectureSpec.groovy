@@ -1,11 +1,19 @@
 package vanilla
 
 import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
+import com.tngtech.archunit.lang.ArchCondition
+import com.tngtech.archunit.lang.ConditionEvents
+import com.tngtech.archunit.lang.SimpleConditionEvent
+import jakarta.validation.Valid
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
 import spock.lang.Shared
 import spock.lang.Specification
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
@@ -48,6 +56,27 @@ class ArchitectureSpec extends Specification {
                 .that().resideInAPackage("vanilla.dto..")
                 .should().dependOnClassesThat()
                 .resideInAnyPackage("vanilla.service..", "vanilla.controller..", "vanilla.repository..")
+                .check(appClasses)
+    }
+
+    def "@RequestBody parameters in @RestController methods must be annotated with @Valid"() {
+        given:
+        def condition = new ArchCondition<JavaMethod>("have @Valid on every @RequestBody parameter") {
+            @Override
+            void check(JavaMethod method, ConditionEvents events) {
+                method.parameters.each { param ->
+                    if (param.isAnnotatedWith(RequestBody) && !param.isAnnotatedWith(Valid)) {
+                        events.add(SimpleConditionEvent.violated(method,
+                            "${method.fullName}: parameter '${param.name}' has @RequestBody but is missing @Valid"))
+                    }
+                }
+            }
+        }
+
+        expect:
+        methods()
+                .that().areDeclaredInClassesThat().areAnnotatedWith(RestController)
+                .should(condition)
                 .check(appClasses)
     }
 
