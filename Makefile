@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all build clean run test lint blackbox format review hooks audit mutate clean-gh-runs deploy setup branch release
+.PHONY: all build clean run test lint k8slint blackbox format review hooks audit mutate clean-gh-runs deploy setup branch release
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -29,6 +29,7 @@ setup:
 	  || { echo "    Installing Java 21 (Temurin)..."; brew install --cask temurin@21; }
 	$(call ensure-brew,gh,gh)
 	$(call ensure-brew,jq,jq)
+	$(call ensure-brew,kube-linter,kube-linter)
 	@echo "==> Configuring JAVA_HOME"
 	@if ! grep -q 'JAVA_HOME' ~/.zprofile 2>/dev/null; then \
 	  echo "export JAVA_HOME=\$$(/usr/libexec/java_home)" >> ~/.zprofile; \
@@ -110,6 +111,12 @@ test:
 lint:
 	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)"
 	@$(GRADLEW) spotbugsMain pmdMain architectureCheck $(GRADLE_QUIET)
+
+# Kubernetes manifest linting — checks security context, resource limits, PDB, and NetworkPolicy.
+# Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
+k8slint:
+	@echo "==> Linting Kubernetes manifests (kube-linter)"
+	@kube-linter lint k8s/ --config .kube-linter.yaml
 
 # Build the app, start it in Docker, run black-box tests, then tear down.
 # Self-contained: no running app required beforehand.

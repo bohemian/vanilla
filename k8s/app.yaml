@@ -28,12 +28,21 @@ spec:
       # The normal application readiness probe must still pass independently.
       readinessGates:
         - conditionType: "deployment.example.com/verified"
+      securityContext:
+        runAsNonRoot: true        # Dockerfile creates and switches to the non-root 'app' user
+        seccompProfile:
+          type: RuntimeDefault    # blocks dangerous syscalls; available k8s 1.19+
       containers:
         - name: vanilla
           image: VANILLA_IMAGE
           # IfNotPresent works for both cases: k3d image import loads the image into
           # containerd so it is already "present"; GHCR images are pulled on first use.
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true  # /tmp mounted below as emptyDir for JVM temp files
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/vanilla
@@ -64,6 +73,10 @@ spec:
               cpu: 100m
             limits:
               memory: 512Mi
+              cpu: 500m
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp   # JVM and Spring Boot write temp files here
           # startupProbe allows up to 60s for Spring Boot to initialise before liveness kicks in.
           startupProbe:
             httpGet:
@@ -83,6 +96,9 @@ spec:
               port: 8080
             periodSeconds: 5
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -98,3 +114,48 @@ spec:
     - name: debug
       port: 5005
       targetPort: 5005
+---
+# Allows at most one voluntary disruption at a time (node drain, cluster upgrade, etc.).
+# With a single replica this does not guarantee availability — it only ensures the
+# scheduler respects the budget during voluntary operations.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vanilla
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: vanilla
+---
+# Allow inbound HTTP from anywhere in the cluster.
+# Allow outbound to postgres (5432) and DNS (53) only.
+# Add an egress rule for your OTel collector port if distributed tracing is deployed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vanilla
+spec:
+  podSelector:
+    matchLabels:
+      app: vanilla
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - port: 5432
+          protocol: TCP

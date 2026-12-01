@@ -8,6 +8,10 @@
 # The Job targets the per-pod candidate Service (vanilla-candidate-${POD_NAME}) which
 # selects only this pod and has publishNotReadyAddresses:true so the runner can
 # reach the pod before its readiness gate is satisfied.
+#
+# Security note: runAsNonRoot and readOnlyRootFilesystem are intentionally omitted.
+# The bb runner (Dockerfile.bb) invokes Gradle, which writes build outputs to the
+# filesystem and requires a writable home directory for the Gradle daemon cache.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -21,13 +25,24 @@ spec:
   # Auto-clean completed Jobs after 5 minutes to avoid object accumulation.
   ttlSecondsAfterFinished: 300
   template:
+    metadata:
+      labels:
+        app: vanilla-verify
+        target-pod: ${POD_NAME}
     spec:
       restartPolicy: Never
       serviceAccountName: vanilla-deploy
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: bb-runner
           image: ${BB_IMAGE}
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["NET_RAW"]
           env:
             - name: BASE_URL
               value: "http://vanilla-candidate-${POD_NAME}:8080"

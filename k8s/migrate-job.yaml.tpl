@@ -28,12 +28,24 @@ spec:
   # Auto-clean completed Jobs after 10 minutes.
   ttlSecondsAfterFinished: 600
   template:
+    metadata:
+      labels:
+        app: vanilla-migrate
     spec:
       restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true        # vanilla image creates and switches to the non-root 'app' user
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: migrate
           image: ${APP_IMAGE}
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true  # /tmp mounted below as emptyDir for JVM temp files
+            capabilities:
+              drop: ["ALL"]
           args:
             - --spring.profiles.active=migrate
           env:
@@ -55,3 +67,10 @@ spec:
               cpu: 100m
             limits:
               memory: 512Mi
+              cpu: 500m
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp   # JVM and Spring Boot write temp files here
+      volumes:
+        - name: tmp
+          emptyDir: {}

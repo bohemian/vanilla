@@ -1,0 +1,26 @@
+# kube-linter configuration.
+# Full check catalogue: https://docs.kubelinter.io/#/generated/checks
+#
+# Per-resource exceptions are declared with inline annotations rather than global
+# excludes, so the reason is co-located with the manifest and grep-able:
+#   ignore-check.kube-linter.io/<check-name>: "<reason>"
+#
+# Template files (*.yaml.tpl) contain envsubst variables and are not valid YAML;
+# kube-linter skips them automatically — only *.yaml / *.yml are processed.
+checks:
+  addAllBuiltIn: false
+  include:
+    # Security context
+    - "privilege-escalation-container"   # containers must set allowPrivilegeEscalation: false
+    - "run-as-non-root-user"             # pods/containers must not run as UID 0
+    - "no-read-only-root-fs"             # containers should use a read-only root filesystem
+    - "drop-net-raw-capability"          # NET_RAW must be dropped (prevents packet crafting)
+    # Resource limits and requests
+    - "cpu-requests"
+    - "memory-requests"
+    - "cpu-limits"
+    - "memory-limits"
+    # Pod Disruption Budget
+    - "pod-disruption-budget"            # every Deployment must have a matching PDB
+    # Network Policy
+    - "non-isolated-pod"                 # every pod must be targeted by a NetworkPolicy
