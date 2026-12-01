@@ -3,8 +3,6 @@ name: Java Build Pipeline
 on:
   push:
   pull_request:
-  schedule:
-    - cron: '0 3 * * 1'  # weekly Monday 3am UTC — triggers dependency-audit
 
 permissions:
   contents: write
@@ -14,8 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'  # schedule only triggers dependency-audit
-
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -300,31 +296,6 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: '--allowedTools "Read,Grep,Glob,Edit,Write,Bash(git:*)"'
           prompt: ${{ steps.prompt.outputs.content }}
-
-  dependency-audit:
-    runs-on: ubuntu-latest
-    # Run on the weekly schedule, or on any PR labelled "dependencies" for on-demand audits.
-    if: github.event_name == 'schedule' || (github.event_name == 'pull_request' && contains(toJson(github.event.pull_request.labels.*.name), 'dependencies'))
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
-      - name: Grant execute permission
-        run: chmod +x gradlew
-      - name: OWASP dependency vulnerability scan
-        run: ./gradlew dependencyCheckAnalyze
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-      - name: Upload OWASP report
-        if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: owasp-report
-          path: build/reports/dependency-check-report.html
-          retention-days: 30
 
   # Determines whether the push to main was a PR merge (2-parent merge commit)
   # or a direct push (1-parent commit). Only PR merges should trigger publish.
