@@ -2,6 +2,8 @@
 
 Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lombok, full CI/CD pipeline.
 
+[![Pipeline diagram](pipeline.svg)](pipeline.svg)
+
 ## Prerequisites
 
 [Homebrew](https://brew.sh) is required. Everything else is installed by `make setup`.
