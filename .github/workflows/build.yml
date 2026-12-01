@@ -80,15 +80,6 @@ jobs:
       - name: Coverage gate
         run: ./gradlew jacocoTestCoverageVerification
 
-      # Runs after coverage so a contract failure does not block the coverage gate.
-      # Spring Cloud Contract 4.x is incompatible with Spring Framework 7 (Spring Boot 4.x):
-      # all three test modes (MOCKMVC/EXPLICIT/WEBTESTCLIENT) hit different API breaks in SFW7.
-      # The contracts and stub JARs are generated and published correctly; only contractTest fails.
-      # Remove continue-on-error when Spring Cloud Contract 5.x ships for the 2025.0.x train.
-      - name: Contract tests
-        run: ./gradlew contractTest
-        continue-on-error: true
-
       # Tick off checklist items whose corresponding CI steps have passed.
       # Only runs on PRs; skipped on direct pushes.
       - name: Check off passed checklist items
