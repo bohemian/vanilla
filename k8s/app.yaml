@@ -6,7 +6,8 @@ kind: Deployment
 metadata:
   name: vanilla
 spec:
-  replicas: 1
+  # Replica count is managed by the HorizontalPodAutoscaler (see HPA resource below).
+  # Setting replicas here would override HPA decisions on every kubectl apply.
   # maxSurge:1 / maxUnavailable:0 — one new pod is created and must be fully Ready
   # (including the custom verified gate below) before any old pod is removed.
   strategy:
@@ -123,10 +124,36 @@ kind: PodDisruptionBudget
 metadata:
   name: vanilla
 spec:
-  maxUnavailable: 1
+  # minAvailable:1 ensures at least one pod is always serving, even when the HPA has
+  # scaled to multiple replicas and a voluntary disruption (node drain) occurs.
+  minAvailable: 1
   selector:
     matchLabels:
       app: vanilla
+---
+# Scale between 1 and 4 replicas based on CPU utilisation.
+# scaleDown.stabilizationWindowSeconds prevents flapping after a traffic spike.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vanilla
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vanilla
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
 ---
 # Allow inbound HTTP from anywhere in the cluster.
 # Allow outbound to postgres (5432) and DNS (53) only.

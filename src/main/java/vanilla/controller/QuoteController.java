@@ -1,25 +1,48 @@
 package vanilla.controller;
 
 import jakarta.validation.Valid;
+import java.util.Optional;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import vanilla.dto.Quote;
 import vanilla.dto.QuoteParams;
+import vanilla.service.IdempotencyStore;
 import vanilla.service.QuoteService;
 
 @RestController
 public class QuoteController {
 
   private final QuoteService quoteService;
+  private final IdempotencyStore idempotencyStore;
 
-  public QuoteController(QuoteService quoteService) {
+  public QuoteController(QuoteService quoteService, IdempotencyStore idempotencyStore) {
     this.quoteService = quoteService;
+    this.idempotencyStore = idempotencyStore;
   }
 
+  /**
+   * Calculates a quote. Supports idempotency via the optional {@code Idempotency-Key} header:
+   * replaying the same key returns the original response without recalculating.
+   */
   @PostMapping(value = "/quote", consumes = MediaType.APPLICATION_JSON_VALUE)
-  public Quote getQuote(@Valid @RequestBody QuoteParams params) {
-    return quoteService.getQuote(params);
+  public ResponseEntity<Quote> getQuote(
+      @Valid @RequestBody QuoteParams params,
+      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+    if (idempotencyKey != null) {
+      Optional<ResponseEntity<Quote>> cached = idempotencyStore.get("quote:" + idempotencyKey);
+      if (cached.isPresent()) {
+        return cached.get();
+      }
+    }
+    Quote quote = quoteService.getQuote(params);
+    ResponseEntity<Quote> response = ResponseEntity.ok(quote);
+    if (idempotencyKey != null) {
+      idempotencyStore.put("quote:" + idempotencyKey, response);
+    }
+    return response;
   }
 }

@@ -14,9 +14,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vanilla.dto.ProductPrice;
 import vanilla.entity.Product;
+import vanilla.service.ExchangeRateService;
+import vanilla.service.IdempotencyStore;
 import vanilla.service.ProductService;
 
 @Validated
@@ -24,9 +28,16 @@ import vanilla.service.ProductService;
 public class ProductController {
 
   private final ProductService productService;
+  private final ExchangeRateService exchangeRateService;
+  private final IdempotencyStore idempotencyStore;
 
-  public ProductController(ProductService productService) {
+  public ProductController(
+      ProductService productService,
+      ExchangeRateService exchangeRateService,
+      IdempotencyStore idempotencyStore) {
     this.productService = productService;
+    this.exchangeRateService = exchangeRateService;
+    this.idempotencyStore = idempotencyStore;
   }
 
   @GetMapping("/products")
@@ -39,15 +50,31 @@ public class ProductController {
     return productService.getByCode(code);
   }
 
+  /**
+   * Creates a product. Supports idempotency via the optional {@code Idempotency-Key} header:
+   * replaying the same key returns the original 201 response without re-executing the creation.
+   */
   @PostMapping("/products")
-  public ResponseEntity<Product> createProduct(@Valid @RequestBody ProductRequest request) {
+  public ResponseEntity<Product> createProduct(
+      @Valid @RequestBody ProductRequest request,
+      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+    if (idempotencyKey != null) {
+      Optional<ResponseEntity<Product>> cached = idempotencyStore.get("products:" + idempotencyKey);
+      if (cached.isPresent()) {
+        return cached.get();
+      }
+    }
     if (productService.getByCode(request.code()).isPresent()) {
       return ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
     Product created =
         productService.createProduct(request.code(), request.name(), request.priceCents());
     URI location = URI.create("/products/" + created.getCode());
-    return ResponseEntity.created(location).body(created);
+    ResponseEntity<Product> response = ResponseEntity.created(location).body(created);
+    if (idempotencyKey != null) {
+      idempotencyStore.put("products:" + idempotencyKey, response);
+    }
+    return response;
   }
 
   @PutMapping("/products/{code}")
@@ -64,5 +91,20 @@ public class ProductController {
     return productService.deleteProduct(code)
         ? ResponseEntity.noContent().build()
         : ResponseEntity.notFound().build();
+  }
+
+  /**
+   * Returns the product's price converted to the requested currency using live exchange rates from
+   * Frankfurter (api.frankfurter.app). The circuit breaker falls back to USD when the upstream
+   * service is unavailable; {@code conversionAvailable: false} in the response signals that
+   * fallback is active.
+   */
+  @GetMapping("/products/{code}/price")
+  public ResponseEntity<ProductPrice> getProductPrice(
+      @PathVariable String code, @RequestParam(defaultValue = "USD") String currency) {
+    return productService
+        .getByCode(code)
+        .map(p -> ResponseEntity.ok(exchangeRateService.convertPrice(p, currency)))
+        .orElse(ResponseEntity.notFound().build());
   }
 }

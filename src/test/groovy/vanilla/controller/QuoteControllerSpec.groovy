@@ -17,12 +17,12 @@ class QuoteControllerSpec extends AbstractIntegrationSpec {
     @Shared
     HttpClient httpClient = HttpClient.newHttpClient()
 
-    private HttpResponse<String> post(String path, String body) {
-        def request = HttpRequest.newBuilder(URI.create("http://localhost:${port}${path}"))
+    private HttpResponse<String> post(String path, String body, Map<String, String> headers = [:]) {
+        def builder = HttpRequest.newBuilder(URI.create("http://localhost:${port}${path}"))
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .header("Content-Type", "application/json")
-                .build()
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        headers.each { k, v -> builder.header(k, v) }
+        return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
     def "POST /quote returns total cents for known product"() {
@@ -41,5 +41,19 @@ class QuoteControllerSpec extends AbstractIntegrationSpec {
 
         then:
         response.statusCode() == 400
+    }
+
+    def "POST /quote with Idempotency-Key returns cached response on replay"() {
+        given:
+        def key = UUID.randomUUID().toString()
+
+        when:
+        def first  = post("/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
+        def second = post("/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
+
+        then:
+        first.statusCode() == 200
+        second.statusCode() == 200
+        first.body() == second.body()
     }
 }

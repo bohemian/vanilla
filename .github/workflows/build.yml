@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # head_ref is set on pull_request events (branch name); ref_name on push events.
           # Without this, a push-triggered run checks out a detached HEAD and can't push
@@ -28,20 +28,20 @@ jobs:
       # Scan for secrets before any compilation or artifact production.
       # Findings fail the build; false positives can be suppressed with # gitleaks:allow
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Spotless (google-java-format) requires Java 21+. We run it first on 21,
       # then switch to 25 for the actual build and tests.
       - name: Set up Java 21 (for Spotless)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Grant execute permission
         run: chmod +x gradlew
@@ -61,7 +61,7 @@ jobs:
           fi
 
       - name: Set up Java 25 (for build and test)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
@@ -121,14 +121,14 @@ jobs:
         run: ./gradlew generateOpenApiDocs
 
       - name: Upload OpenAPI spec
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: openapi-spec
           path: build/docs/openapi/openapi.json
           retention-days: 14
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: application-jar
           path: build/libs/*.jar
@@ -138,7 +138,7 @@ jobs:
         run: ./gradlew cyclonedxBom
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: sbom
           path: |
@@ -148,7 +148,7 @@ jobs:
 
       - name: Upload analysis reports
         if: always()  # upload even when tests or analysis steps fail, so reports are inspectable
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: analysis-reports
           path: |
@@ -158,7 +158,7 @@ jobs:
           retention-days: 14
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
         with:
           files: build/reports/jacoco/test/jacocoTestReport.xml
 
@@ -167,22 +167,22 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up Java 25
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Grant execute permission
         run: chmod +x gradlew
 
       - name: Download pre-built JAR
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: application-jar
           path: build/libs/
@@ -198,7 +198,7 @@ jobs:
 
       - name: Upload black-box test reports
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: blackbox-reports
           path: build/reports/tests/blackboxTest/
@@ -219,7 +219,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Check for new migrations
         id: check
@@ -238,14 +238,14 @@ jobs:
 
       - name: Set up Java 25
         if: steps.check.outputs.found == 'true'
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
         if: steps.check.outputs.found == 'true'
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Grant execute permission
         if: steps.check.outputs.found == 'true'
@@ -253,7 +253,7 @@ jobs:
 
       - name: Download pre-built PR JAR
         if: steps.check.outputs.found == 'true'
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: application-jar
           path: build/libs/
@@ -279,7 +279,7 @@ jobs:
     # Skips the bot to avoid rewriting a description the bot itself just set.
     if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.actor != 'github-actions[bot]'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0  # full history needed for git diff origin/<base>...HEAD
       - name: Load prompt
@@ -290,7 +290,7 @@ jobs:
           echo "$PROMPT" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
       - name: Generate PR description
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -307,7 +307,7 @@ jobs:
     # formatting commit would otherwise re-trigger another review.
     if: github.event_name == 'pull_request' && github.actor != 'github-actions[bot]'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Load review prompt
         id: prompt
         run: |
@@ -316,7 +316,7 @@ jobs:
           echo "$PROMPT" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
       - name: Review PR with Claude
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -328,12 +328,12 @@ jobs:
     # Run on the weekly schedule, or on any PR labelled "dependencies" for on-demand audits.
     if: github.event_name == 'schedule' || (github.event_name == 'pull_request' && contains(toJson(github.event.pull_request.labels.*.name), 'dependencies'))
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Grant execute permission
         run: chmod +x gradlew
       - name: OWASP dependency vulnerability scan
@@ -342,7 +342,7 @@ jobs:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       - name: Upload OWASP report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: owasp-report
           path: build/reports/dependency-check-report.html
@@ -359,7 +359,7 @@ jobs:
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 2  # need the parent commit(s) to count them; default depth 1 is insufficient
       - name: Check if PR merge commit
@@ -379,22 +379,22 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up Java 25
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Grant execute permission
         run: chmod +x gradlew
 
       - name: Download pre-built JAR
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: application-jar
           path: build/libs/
@@ -423,7 +423,7 @@ jobs:
           echo "sha=$SHA" >> $GITHUB_OUTPUT
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -432,7 +432,7 @@ jobs:
       # Build into the local Docker daemon only — do not push yet.
       # The image must be local for Trivy to scan it without registry auth.
       - name: Build app image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: false
@@ -445,7 +445,7 @@ jobs:
       # BB runner image — used by k8s/verify-job.yaml.tpl to run the
       # post-deploy verification suite against each new candidate pod.
       - name: Build BB runner image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: Dockerfile.bb
@@ -459,7 +459,7 @@ jobs:
       # Scan always passes — vulnerabilities are surfaced as a warning annotation
       # and visible in the job log, but do not block the publish.
       - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
         with:
           image-ref: ghcr.io/bohemian/vanilla:latest
           format: json
@@ -490,7 +490,7 @@ jobs:
           docker push ghcr.io/bohemian/vanilla-bb:latest
 
       - name: Download SBOM
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: sbom
           path: build/reports/
@@ -513,7 +513,7 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Extract published version
         id: meta
@@ -522,7 +522,7 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

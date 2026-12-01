@@ -21,12 +21,12 @@ class ProductControllerSpec extends AbstractIntegrationSpec {
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString())
     }
 
-    private HttpResponse<String> post(String path, String json) {
-        def request = HttpRequest.newBuilder(URI.create("http://localhost:${port}${path}"))
+    private HttpResponse<String> post(String path, String json, Map<String, String> headers = [:]) {
+        def builder = HttpRequest.newBuilder(URI.create("http://localhost:${port}${path}"))
             .POST(HttpRequest.BodyPublishers.ofString(json))
             .header("Content-Type", "application/json")
-            .build()
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        headers.each { k, v -> builder.header(k, v) }
+        return httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
     private HttpResponse<String> put(String path, String json) {
@@ -84,6 +84,27 @@ class ProductControllerSpec extends AbstractIntegrationSpec {
 
         then:
         response.statusCode() == 409
+    }
+
+    def "POST /products with Idempotency-Key returns cached 201 on replay"() {
+        given:
+        def key = UUID.randomUUID().toString()
+
+        when: "first request creates the product"
+        def first = post("/products", '{"code":"TI1","name":"Idempotent Widget","priceCents":300}',
+            ["Idempotency-Key": key])
+
+        and: "second request with same key — without idempotency this would be 409 (duplicate code)"
+        def second = post("/products", '{"code":"TI1","name":"Idempotent Widget","priceCents":300}',
+            ["Idempotency-Key": key])
+
+        then:
+        first.statusCode() == 201
+        second.statusCode() == 201
+        first.body() == second.body()
+
+        cleanup:
+        delete("/products/TI1")
     }
 
     def "PUT /products/{code} updates a product and returns 200"() {
@@ -157,5 +178,27 @@ class ProductControllerSpec extends AbstractIntegrationSpec {
 
         then:
         response.statusCode() == 400
+    }
+
+    def "GET /products/{code}/price returns USD price without conversion"() {
+        when:
+        def response = get("/products/W1/price?currency=USD")
+        def body = new JsonSlurper().parseText(response.body())
+
+        then:
+        response.statusCode() == 200
+        body.code == 'W1'
+        body.priceCents == 123
+        body.currency == 'USD'
+        body.convertedAmount == 1.23d
+        body.conversionAvailable == true
+    }
+
+    def "GET /products/{code}/price returns 404 for an unknown code"() {
+        when:
+        def response = get("/products/UNKNOWN/price")
+
+        then:
+        response.statusCode() == 404
     }
 }
