@@ -80,15 +80,9 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
 
     try {
       Map<String, AttributeValue> item = response.item();
-      AttributeValue statusAttr = item.get(ATTR_STATUS);
-      AttributeValue bodyAttr = item.get(ATTR_BODY);
-      if (statusAttr == null || bodyAttr == null) {
-        log.warn("Idempotency entry for key '{}' is missing required attributes; skipping", key);
-        return Optional.empty();
-      }
-      int statusCode = Integer.parseInt(statusAttr.n());
-      String bodyJson = bodyAttr.s();
-      String headersJson = item.getOrDefault(ATTR_HEADERS, AttributeValue.fromS("{}")).s();
+      int statusCode = num(item, ATTR_STATUS);
+      String bodyJson = str(item, ATTR_BODY);
+      String headersJson = str(item, ATTR_HEADERS, "{}");
 
       T body = bodyJson.isEmpty() ? null : objectMapper.readValue(bodyJson, bodyType);
       Map<String, String> rawHeaders =
@@ -134,5 +128,18 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
     } catch (JsonProcessingException e) {
       log.error("Failed to serialise idempotency entry for key '{}': {}", key, e.getMessage());
     }
+  }
+
+  private static String str(Map<String, AttributeValue> item, String attr) {
+    return item.get(attr).s();
+  }
+
+  private static String str(Map<String, AttributeValue> item, String attr, String defaultValue) {
+    AttributeValue av = item.get(attr);
+    return av != null ? av.s() : defaultValue;
+  }
+
+  private static int num(Map<String, AttributeValue> item, String attr) {
+    return Integer.parseInt(item.get(attr).n());
   }
 }
