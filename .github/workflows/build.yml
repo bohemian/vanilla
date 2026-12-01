@@ -97,7 +97,7 @@ jobs:
           subprocess.run(['gh', 'pr', 'edit', pr, '--body', body], check=True)
           PYEOF
 
-      - name: Build
+      - name: Assemble
         run: ./gradlew assemble
 
       - name: Generate OpenAPI spec
