@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all build clean run test blackbox format review hooks audit mutate clean-gh-runs deploy setup branch release
+.PHONY: all build clean run test lint blackbox format review hooks audit mutate clean-gh-runs deploy setup branch release
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -89,8 +89,8 @@ format:
 	@$(GRADLEW) spotlessApply $(GRADLE_QUIET)
 
 build: format
-	@echo "==> Running full build"
-	@$(GRADLEW) build $(GRADLE_QUIET)
+	@echo "==> Assembling application"
+	@$(GRADLEW) assemble $(GRADLE_QUIET)
 
 clean:
 	@echo "==> Cleaning build outputs"
@@ -103,7 +103,12 @@ run:
 test:
 	@echo "==> Running unit tests"
 	@$(GRADLEW) test $(GRADLE_QUIET)
-	$(MAKE) blackbox
+
+# Static analysis — independent of tests; run to catch bugs and style issues.
+# SpotBugs includes Find-Sec-Bugs; Error Prone runs automatically during compilation.
+lint:
+	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD)"
+	@$(GRADLEW) spotbugsMain pmdMain $(GRADLE_QUIET)
 
 # Build the app, start it in Docker, run black-box tests, then tear down.
 # Self-contained: no running app required beforehand.
