@@ -3,8 +3,8 @@ package vanilla.controller
 import org.springframework.http.HttpStatus
 import spock.lang.Specification
 import vanilla.entity.Product
+import vanilla.idempotency.IdempotencyStore
 import vanilla.service.ExchangeRateService
-import vanilla.service.IdempotencyStore
 import vanilla.service.ProductService
 
 class ProductControllerUnitSpec extends Specification {
@@ -16,7 +16,7 @@ class ProductControllerUnitSpec extends Specification {
 
     def "POST /products returns 201 with Location header and body when product created"() {
         given:
-        idempotencyStore.get(_) >> Optional.empty()
+        idempotencyStore.get(_, _) >> Optional.empty()
         productService.getByCode('NEW') >> Optional.empty()
         productService.createProduct('NEW', 'New Widget', 500) >> new Product(code: 'NEW', name: 'New Widget', priceCents: 500)
 
@@ -32,7 +32,7 @@ class ProductControllerUnitSpec extends Specification {
 
     def "POST /products returns 409 and does not create when code already exists"() {
         given:
-        idempotencyStore.get(_) >> Optional.empty()
+        idempotencyStore.get(_, _) >> Optional.empty()
         productService.getByCode('W1') >> Optional.of(new Product(code: 'W1'))
 
         when:
@@ -46,7 +46,7 @@ class ProductControllerUnitSpec extends Specification {
     def "POST /products returns cached response when Idempotency-Key already seen"() {
         given:
         def cached = new Product(code: 'W1', name: 'Widget', priceCents: 100)
-        idempotencyStore.get('products:key-123') >> Optional.of(
+        idempotencyStore.get('products:key-123', Product) >> Optional.of(
             org.springframework.http.ResponseEntity.created(URI.create('/products/W1')).body(cached))
 
         when:

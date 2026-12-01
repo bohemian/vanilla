@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import vanilla.dto.Quote;
 import vanilla.dto.QuoteParams;
-import vanilla.service.IdempotencyStore;
+import vanilla.idempotency.IdempotencyStore;
 import vanilla.service.QuoteService;
 
 @RestController
@@ -33,7 +33,8 @@ public class QuoteController {
       @Valid @RequestBody QuoteParams params,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
     if (idempotencyKey != null) {
-      Optional<ResponseEntity<Quote>> cached = idempotencyStore.get("quote:" + idempotencyKey);
+      Optional<ResponseEntity<Quote>> cached =
+          idempotencyStore.get("quote:" + idempotencyKey, Quote.class);
       if (cached.isPresent()) {
         return cached.get();
       }

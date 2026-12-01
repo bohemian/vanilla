@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vanilla.dto.ProductPrice;
 import vanilla.entity.Product;
+import vanilla.idempotency.IdempotencyStore;
 import vanilla.service.ExchangeRateService;
-import vanilla.service.IdempotencyStore;
 import vanilla.service.ProductService;
 
 @Validated
@@ -59,7 +59,8 @@ public class ProductController {
       @Valid @RequestBody ProductRequest request,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
     if (idempotencyKey != null) {
-      Optional<ResponseEntity<Product>> cached = idempotencyStore.get("products:" + idempotencyKey);
+      Optional<ResponseEntity<Product>> cached =
+          idempotencyStore.get("products:" + idempotencyKey, Product.class);
       if (cached.isPresent()) {
         return cached.get();
       }
