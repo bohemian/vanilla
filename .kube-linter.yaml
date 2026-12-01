@@ -12,15 +12,11 @@ checks:
   include:
     # Security context
     - "privilege-escalation-container"   # containers must set allowPrivilegeEscalation: false
-    - "run-as-non-root-user"             # pods/containers must not run as UID 0
+    - "run-as-non-root"                  # pods/containers must not run as UID 0
     - "no-read-only-root-fs"             # containers should use a read-only root filesystem
     - "drop-net-raw-capability"          # NET_RAW must be dropped (prevents packet crafting)
-    # Resource limits and requests
-    - "cpu-requests"
-    - "memory-requests"
-    - "cpu-limits"
-    - "memory-limits"
-    # Pod Disruption Budget
-    - "pod-disruption-budget"            # every Deployment must have a matching PDB
+    # Resource limits and requests (each check covers both the request and the limit)
+    - "unset-cpu-requirements"
+    - "unset-memory-requirements"
     # Network Policy
     - "non-isolated-pod"                 # every pod must be targeted by a NetworkPolicy

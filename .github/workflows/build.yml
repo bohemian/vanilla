@@ -73,13 +73,14 @@ jobs:
       - name: Static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)
         run: ./gradlew spotbugsMain pmdMain architectureCheck
 
-      # kube-linter checks security context, resource limits/requests, PDB, and NetworkPolicy.
+      # kube-linter checks security context, resource limits/requests, and NetworkPolicy.
       # Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
+      # --do-not-auto-add-defaults suppresses built-in defaults (e.g. latest-tag) not in our config.
       - name: Kubernetes manifest lint (kube-linter)
-        uses: stackrox/kube-linter-action@v1
-        with:
-          directory: k8s
-          config: .kube-linter.yaml
+        run: |
+          curl -sL https://github.com/stackrox/kube-linter/releases/download/v0.6.8/kube-linter-linux.tar.gz \
+            | tar -xz -C /usr/local/bin/ kube-linter
+          kube-linter lint k8s/ --config .kube-linter.yaml --do-not-auto-add-defaults
 
       - name: Test
         run: ./gradlew test

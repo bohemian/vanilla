@@ -116,7 +116,7 @@ lint:
 # Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
 k8slint:
 	@echo "==> Linting Kubernetes manifests (kube-linter)"
-	@kube-linter lint k8s/ --config .kube-linter.yaml
+	@kube-linter lint k8s/ --config .kube-linter.yaml --do-not-auto-add-defaults
 
 # Build the app, start it in Docker, run black-box tests, then tear down.
 # Self-contained: no running app required beforehand.

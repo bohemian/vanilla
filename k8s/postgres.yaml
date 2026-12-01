@@ -7,17 +7,13 @@ stringData:
   password: vanilla
   database: vanilla
 ---
-# ignore-check.kube-linter.io/run-as-non-root-user: "postgres:16-alpine entrypoint starts as root and uses su-exec to switch to the postgres user at runtime"
-# ignore-check.kube-linter.io/no-read-only-root-fs: "postgres requires write access to the data directory; read-only root fs is not applicable"
-# ignore-check.kube-linter.io/pod-disruption-budget: "single-replica dev database; a PDB would prevent node drains without guaranteeing availability"
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: postgres
   annotations:
-    ignore-check.kube-linter.io/run-as-non-root-user: "postgres:16-alpine entrypoint starts as root and uses su-exec to switch to the postgres user at runtime"
+    ignore-check.kube-linter.io/run-as-non-root: "postgres:16-alpine entrypoint starts as root and uses su-exec to switch to the postgres user at runtime"
     ignore-check.kube-linter.io/no-read-only-root-fs: "postgres requires write access to the data directory; read-only root fs is not applicable"
-    ignore-check.kube-linter.io/pod-disruption-budget: "single-replica dev database; a PDB would prevent node drains without guaranteeing availability"
 spec:
   replicas: 1
   selector:
