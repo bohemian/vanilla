@@ -106,9 +106,10 @@ test:
 
 # Static analysis — independent of tests; run to catch bugs and style issues.
 # SpotBugs includes Find-Sec-Bugs; Error Prone runs automatically during compilation.
+# architectureCheck runs ArchUnit rules (layer isolation, @Valid enforcement, cycle detection).
 lint:
-	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD)"
-	@$(GRADLEW) spotbugsMain pmdMain $(GRADLE_QUIET)
+	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)"
+	@$(GRADLEW) spotbugsMain pmdMain architectureCheck $(GRADLE_QUIET)
 
 # Build the app, start it in Docker, run black-box tests, then tear down.
 # Self-contained: no running app required beforehand.

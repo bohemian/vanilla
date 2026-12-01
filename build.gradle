@@ -335,7 +335,31 @@ test {
         events "skipped", "failed" // but not "passed"
         showStandardStreams = true
     }
+    filter {
+        // ArchUnit inspects compiled bytecode — no app code runs. Runs under make lint, not make test.
+        excludeTestsMatching 'vanilla.ArchitectureSpec'
+    }
 }
+
+// ArchUnit architecture rules — static analysis of compiled bytecode, not behavioural tests.
+// Wired into make lint alongside SpotBugs and PMD. Also part of the check lifecycle so
+// ./gradlew build catches violations.
+tasks.register('architectureCheck', Test) {
+    description = 'ArchUnit architecture rules: layer boundaries, @Valid enforcement, cycle detection.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'vanilla.ArchitectureSpec'
+    }
+    jvmArgs '-Xshare:off', '-Xmx256m', '-XX:MaxMetaspaceSize=384m'
+    testLogging {
+        events 'failed'
+    }
+}
+
+check.dependsOn architectureCheck
 
 // Black-box tests using JBehave. Requires a running app (make deploy).
 // Not wired into check — run explicitly with: ./gradlew blackboxTest [-PbaseUrl=http://...].
