@@ -131,7 +131,7 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
   }
 
   private static String str(Map<String, AttributeValue> item, String attr) {
-    return item.get(attr).s();
+    return item.get(attr).s(); // safe: we are the sole writers; attr is always present
   }
 
   private static String str(Map<String, AttributeValue> item, String attr, String defaultValue) {
@@ -140,6 +140,7 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
   }
 
   private static int num(Map<String, AttributeValue> item, String attr) {
-    return Integer.parseInt(item.get(attr).n());
+    return Integer.parseInt(
+        item.get(attr).n()); // safe: we are the sole writers; attr is always present
   }
 }

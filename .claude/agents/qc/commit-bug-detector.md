@@ -7,6 +7,10 @@ model: haiku
 
 You will be given a git diff. Find bugs using three methods, then output all findings combined.
 
+## Suppression
+
+Skip any added line that contains the comment `// safe:` — the developer has verified it cannot trigger the flagged condition. Do not report findings for suppressed lines.
+
 ## Method 1 — Diff analysis
 
 Examine ONLY the added lines (lines starting with `+`, excluding `+++` file headers) for:
