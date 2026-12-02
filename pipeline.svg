@@ -174,5 +174,5 @@
 
   <!-- ════════════════════  END  ════════════════════ -->
   <rect x="457" y="870" width="200" height="26" rx="13" class="end-node"/>
-  <text x="557" y="887" text-anchor="middle" fill="#94a3b8" font-size="11">released to production</text>
+  <text x="557" y="887" text-anchor="middle" fill="#94a3b8" font-size="11">artifacts published to registry</text>
 </svg>
