@@ -96,15 +96,7 @@ jobs:
       - name: Assemble
         run: ./gradlew assemble
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: application-jar
-          path: build/libs/*.jar
-          retention-days: 14
-
       - name: Upload analysis reports
-        if: always()  # upload even when tests or analysis steps fail, so reports are inspectable
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: analysis-reports
@@ -133,28 +125,17 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      - name: Download pre-built JAR
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: application-jar
-          path: build/libs/
-
-      - name: Build Docker image
-        run: docker build -t vanilla:blackbox .
+      - name: Assemble
+        # Build the JAR from source, then build the Docker image — no artifact downloads.
+        run: |
+          ./gradlew assemble
+          docker build -t vanilla:blackbox .
 
       - name: Start services
         run: VANILLA_IMAGE=vanilla:blackbox docker compose up --no-build --wait --wait-timeout 210
 
       - name: Run black-box tests
         run: ./gradlew blackboxTest
-
-      - name: Upload black-box test reports
-        if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: blackbox-reports
-          path: build/reports/tests/blackboxTest/
-          retention-days: 14
 
       - name: Tear down
         if: always()
@@ -261,12 +242,9 @@ jobs:
         if: steps.check.outputs.found == 'true'
         run: chmod +x gradlew
 
-      - name: Download pre-built PR JAR
+      - name: Assemble
         if: steps.check.outputs.found == 'true'
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: application-jar
-          path: build/libs/
+        run: ./gradlew assemble
 
       - name: Run migration forward-compat check
         if: steps.check.outputs.found == 'true'
@@ -377,12 +355,6 @@ jobs:
 
       - name: Grant execute permission
         run: chmod +x gradlew
-
-      - name: Download pre-built JAR
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: application-jar
-          path: build/libs/
 
       - name: Publish service JAR to GitHub Packages
         run: ./gradlew publishBootPublicationToGitHubPackagesRepository
