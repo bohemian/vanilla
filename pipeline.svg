@@ -56,7 +56,6 @@
   <text x="564" y="93"  class="step-text"><tspan class="step-num">6 · </tspan>Coverage gate (JaCoCo ≥ 80%)</text>
   <text x="564" y="109" class="step-text"><tspan class="step-num">7 · </tspan>Tick PR checklist items  <tspan class="cond-label">[PR only]</tspan></text>
   <text x="564" y="125" class="step-text"><tspan class="step-num">8 · </tspan>Assemble (./gradlew assemble)</text>
-  <text x="564" y="141" class="step-text"><tspan class="step-num">9 · </tspan>Upload artifacts (JAR · analysis reports)</text>
   <line x1="554" y1="82" x2="554" y2="224" class="sep"/>
 
   <!-- fork -->
