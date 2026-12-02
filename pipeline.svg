@@ -53,22 +53,21 @@
   <text x="40" y="74" class="job-title">build</text>
   <line x1="36" y1="78" x2="1064" y2="78" stroke="#2563eb" stroke-width="0.5" opacity="0.4"/>
 
-  <!-- steps — left col (1-7) -->
-  <text x="44" y="93"  class="step-text"><tspan class="step-num">1 · </tspan>Checkout source</text>
-  <text x="44" y="109" class="step-text"><tspan class="step-num">2 · </tspan>Secret scan (Gitleaks)</text>
-  <text x="44" y="125" class="step-text"><tspan class="step-num">3 · </tspan>Set up Java 25</text>
-  <text x="44" y="141" class="step-text"><tspan class="step-num">4 · </tspan>Apply formatting (Spotless → auto-commit)</text>
-  <text x="44" y="157" class="step-text"><tspan class="step-num">5 · </tspan>Static analysis (SpotBugs · Find-Sec-Bugs · PMD · ArchUnit)</text>
-  <text x="44" y="173" class="step-text"><tspan class="step-num">6 · </tspan>Kubernetes manifest lint (kube-linter)</text>
-  <text x="44" y="189" class="step-text"><tspan class="step-num">7 · </tspan>Test (Spock unit + integration + Testcontainers)</text>
+  <!-- steps — left col (1-6) -->
+  <text x="44" y="93"  class="step-text"><tspan class="step-num">1 · </tspan>Secret scan (Gitleaks)</text>
+  <text x="44" y="109" class="step-text"><tspan class="step-num">2 · </tspan>Set up Java 25</text>
+  <text x="44" y="125" class="step-text"><tspan class="step-num">3 · </tspan>Apply formatting (Spotless → auto-commit)</text>
+  <text x="44" y="141" class="step-text"><tspan class="step-num">4 · </tspan>Static analysis (SpotBugs · Find-Sec-Bugs · PMD · ArchUnit)</text>
+  <text x="44" y="157" class="step-text"><tspan class="step-num">5 · </tspan>Kubernetes manifest lint (kube-linter)</text>
+  <text x="44" y="173" class="step-text"><tspan class="step-num">6 · </tspan>Test (Spock unit + integration + Testcontainers)</text>
 
-  <!-- steps — right col (8-13) -->
-  <text x="564" y="93"  class="step-text"><tspan class="step-num"> 8 · </tspan>Coverage gate (JaCoCo ≥ 80%)</text>
-  <text x="564" y="109" class="step-text"><tspan class="step-num"> 9 · </tspan>Tick PR checklist items  <tspan class="cond-label">[PR only]</tspan></text>
-  <text x="564" y="125" class="step-text"><tspan class="step-num">10 · </tspan>Assemble (./gradlew assemble)</text>
-  <text x="564" y="141" class="step-text"><tspan class="step-num">11 · </tspan>Generate OpenAPI spec</text>
-  <text x="564" y="157" class="step-text"><tspan class="step-num">12 · </tspan>Generate SBOM (CycloneDX)</text>
-  <text x="564" y="173" class="step-text"><tspan class="step-num">13 · </tspan>Upload artifacts (JAR · OpenAPI · SBOM · analysis reports)</text>
+  <!-- steps — right col (7-12) -->
+  <text x="564" y="93"  class="step-text"><tspan class="step-num"> 7 · </tspan>Coverage gate (JaCoCo ≥ 80%)</text>
+  <text x="564" y="109" class="step-text"><tspan class="step-num"> 8 · </tspan>Tick PR checklist items  <tspan class="cond-label">[PR only]</tspan></text>
+  <text x="564" y="125" class="step-text"><tspan class="step-num"> 9 · </tspan>Assemble (./gradlew assemble)</text>
+  <text x="564" y="141" class="step-text"><tspan class="step-num">10 · </tspan>Generate OpenAPI spec</text>
+  <text x="564" y="157" class="step-text"><tspan class="step-num">11 · </tspan>Generate SBOM (CycloneDX)</text>
+  <text x="564" y="173" class="step-text"><tspan class="step-num">12 · </tspan>Upload artifacts (JAR · OpenAPI · SBOM · analysis reports)</text>
 
   <!-- vertical divider between cols -->
   <line x1="554" y1="82" x2="554" y2="244" class="section-sep"/>
