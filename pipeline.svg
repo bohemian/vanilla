@@ -1,270 +1,223 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1180" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 980" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-w" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
       <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
     </marker>
     <style>
-      .job-build    { fill:#1e3a5f; }
-      .job-bb       { fill:#1a3d2b; }
-      .job-mig      { fill:#3b2a1a; }
-      .job-pr       { fill:#2d1f42; }
-      .job-gate     { fill:#2a2a2a; }
-      .job-publish  { fill:#1f3040; }
-      .job-smoke    { fill:#1a3028; }
-      .step-box     { rx:6; ry:6; }
-      .step-text    { fill:#e2e8f0; font-size:11px; }
-      .job-label    { fill:#f8fafc; font-size:12px; font-weight:bold; }
-      .job-header   { rx:8; ry:8; }
-      .arrow-line   { stroke:#94a3b8; stroke-width:1.5; fill:none; marker-end:url(#arrow); }
-      .cond-label   { fill:#94a3b8; font-size:9px; }
-      .legend-head  { fill:#1e293b; }
-      .legend-row-a { fill:#0f172a; }
-      .legend-row-b { fill:#1e293b; }
-      .legend-text  { fill:#cbd5e1; font-size:10px; }
-      .legend-bold  { fill:#f1f5f9; font-size:10px; font-weight:bold; }
-      .bg           { fill:#0d1117; }
+      text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .bg       { fill: #0d1117; }
+      .trigger  { fill: #1e293b; stroke: #475569; stroke-width: 1.5; }
+      .end-node { fill: #1e293b; stroke: #475569; stroke-width: 1.5; }
+      .build    { fill: #0f1f35; stroke: #2563eb; stroke-width: 1.5; }
+      .bb       { fill: #0a1f14; stroke: #16a34a; stroke-width: 1.5; }
+      .mig      { fill: #1c1208; stroke: #d97706; stroke-width: 1.5; }
+      .pr-job   { fill: #160d2a; stroke: #7c3aed; stroke-width: 1.5; }
+      .gate     { fill: #111827; stroke: #6b7280; stroke-width: 1.5; }
+      .publish  { fill: #071525; stroke: #0ea5e9; stroke-width: 1.5; }
+      .smoke    { fill: #071a10; stroke: #22c55e; stroke-width: 1.5; }
+      .diamond  { fill: #1c1a08; stroke: #eab308; stroke-width: 1.5; }
+      .job-title    { fill: #f1f5f9; font-size: 11px; font-weight: bold; }
+      .step-text    { fill: #94a3b8; font-size: 9.5px; }
+      .step-num     { fill: #64748b; font-size: 9px; }
+      .cond-label   { fill: #64748b; font-size: 9px; font-style: italic; }
+      .trigger-text { fill: #e2e8f0; font-size: 11px; font-weight: bold; }
+      .decision-text{ fill: #fde68a; font-size: 9.5px; }
+      .arrow        { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+      .arrow-w      { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#arr-w); }
+      .fork-bar     { stroke: #475569; stroke-width: 2; fill: none; }
+      .yes-label    { fill: #4ade80; font-size: 9px; font-weight: bold; }
+      .no-label     { fill: #f87171; font-size: 9px; font-weight: bold; }
+      .section-sep  { stroke: #1e293b; stroke-width: 1; stroke-dasharray: 4 3; }
     </style>
   </defs>
 
-  <!-- background -->
-  <rect class="bg" width="1100" height="1180"/>
+  <!-- ── background ── -->
+  <rect class="bg" width="1100" height="980"/>
 
-  <!-- title -->
-  <text x="550" y="34" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="bold">CI/CD Pipeline — vanilla</text>
-  <text x="550" y="52" text-anchor="middle" fill="#64748b" font-size="10">github.com/bohemian/vanilla · .github/workflows/build.yml</text>
+  <!-- ══════════════════════════════════════════════════
+       TRIGGER
+  ══════════════════════════════════════════════════ -->
+  <rect x="380" y="16" width="320" height="28" rx="14" class="trigger"/>
+  <text x="540" y="34" text-anchor="middle" class="trigger-text">push · pull_request</text>
 
-  <!-- trigger badge -->
-  <rect x="20" y="62" width="180" height="18" rx="4" fill="#1e293b"/>
-  <text x="30" y="74" fill="#94a3b8" font-size="9">triggers: push · pull_request</text>
+  <!-- arrow: trigger → build -->
+  <line x1="540" y1="44" x2="540" y2="58" class="arrow-w"/>
 
-  <!-- ═══════════════════════════════════════════════════
-       JOB: build  (left column, 13 steps)
-  ═══════════════════════════════════════════════════ -->
-  <rect x="20" y="88" width="500" height="408" rx="8" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
-  <rect x="20" y="88" width="500" height="26" class="job-build job-header"/>
-  <text x="270" y="106" text-anchor="middle" class="job-label">build</text>
+  <!-- ══════════════════════════════════════════════════
+       JOB: build
+  ══════════════════════════════════════════════════ -->
+  <rect x="20" y="58" width="1060" height="192" rx="6" class="build"/>
+  <text x="40" y="74" class="job-title">build</text>
+  <line x1="36" y1="78" x2="1064" y2="78" stroke="#2563eb" stroke-width="0.5" opacity="0.4"/>
 
-  <rect x="36" y="122" width="468" height="22" class="step-box job-build" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="137" class="step-text">1 · Checkout source</text>
+  <!-- steps — left col (1-7) -->
+  <text x="44" y="93"  class="step-text"><tspan class="step-num">1 · </tspan>Checkout source</text>
+  <text x="44" y="109" class="step-text"><tspan class="step-num">2 · </tspan>Secret scan (Gitleaks)</text>
+  <text x="44" y="125" class="step-text"><tspan class="step-num">3 · </tspan>Set up Java 25</text>
+  <text x="44" y="141" class="step-text"><tspan class="step-num">4 · </tspan>Apply formatting (Spotless → auto-commit)</text>
+  <text x="44" y="157" class="step-text"><tspan class="step-num">5 · </tspan>Static analysis (SpotBugs · Find-Sec-Bugs · PMD · ArchUnit)</text>
+  <text x="44" y="173" class="step-text"><tspan class="step-num">6 · </tspan>Kubernetes manifest lint (kube-linter)</text>
+  <text x="44" y="189" class="step-text"><tspan class="step-num">7 · </tspan>Test (Spock unit + integration + Testcontainers)</text>
 
-  <rect x="36" y="150" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="165" class="step-text">2 · Secret scan (Gitleaks)</text>
+  <!-- steps — right col (8-13) -->
+  <text x="564" y="93"  class="step-text"><tspan class="step-num"> 8 · </tspan>Coverage gate (JaCoCo ≥ 80%)</text>
+  <text x="564" y="109" class="step-text"><tspan class="step-num"> 9 · </tspan>Tick PR checklist items  <tspan class="cond-label">[PR only]</tspan></text>
+  <text x="564" y="125" class="step-text"><tspan class="step-num">10 · </tspan>Assemble (./gradlew assemble)</text>
+  <text x="564" y="141" class="step-text"><tspan class="step-num">11 · </tspan>Generate OpenAPI spec</text>
+  <text x="564" y="157" class="step-text"><tspan class="step-num">12 · </tspan>Generate SBOM (CycloneDX)</text>
+  <text x="564" y="173" class="step-text"><tspan class="step-num">13 · </tspan>Upload artifacts (JAR · OpenAPI · SBOM · analysis reports)</text>
 
-  <rect x="36" y="178" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="193" class="step-text">3 · Set up Java 25</text>
+  <!-- vertical divider between cols -->
+  <line x1="554" y1="82" x2="554" y2="244" class="section-sep"/>
 
-  <rect x="36" y="206" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="221" class="step-text">4 · Apply formatting (Spotless / google-java-format → auto-commit)</text>
+  <!-- ── fork: build → 4 parallel jobs ── -->
+  <!-- main arrow down from build -->
+  <line x1="540" y1="250" x2="540" y2="264" class="arrow"/>
+  <!-- horizontal fork bar -->
+  <line x1="140" y1="264" x2="960" y2="264" class="fork-bar"/>
+  <!-- tick marks at job centres: 140, 370, 650, 920 ... actually let me use: 140=blackbox, 370=migration, 650=describe-pr, 920=pr-review -->
+  <line x1="140" y1="264" x2="140" y2="278" class="arrow"/>
+  <line x1="390" y1="264" x2="390" y2="278" class="arrow"/>
+  <!-- migration label -->
+  <text x="392" y="274" class="cond-label">PR only</text>
+  <line x1="660" y1="264" x2="660" y2="278" class="arrow"/>
+  <text x="662" y="274" class="cond-label">PR opened · not bot</text>
+  <line x1="940" y1="264" x2="940" y2="278" class="arrow"/>
+  <text x="852" y="274" class="cond-label">PR · not bot</text>
 
-  <rect x="36" y="234" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="249" class="step-text">5 · Static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)</text>
+  <!-- ══════════════════════════════════════════════════
+       PARALLEL ROW
+  ══════════════════════════════════════════════════ -->
 
-  <rect x="36" y="262" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="277" class="step-text">6 · Kubernetes manifest lint (kube-linter)</text>
+  <!-- blackbox-test: x=20, y=278, w=260, h=168 -->
+  <rect x="20" y="278" width="260" height="168" rx="6" class="bb"/>
+  <text x="40" y="294" class="job-title" fill="#86efac">blackbox-test</text>
+  <line x1="36" y1="298" x2="274" y2="298" stroke="#16a34a" stroke-width="0.5" opacity="0.4"/>
+  <text x="34" y="313" class="step-text">1 · Download pre-built JAR</text>
+  <text x="34" y="329" class="step-text">2 · Build Docker image</text>
+  <text x="34" y="345" class="step-text">3 · Start services (Docker Compose)</text>
+  <text x="34" y="361" class="step-text">4 · Run black-box tests (JBehave)</text>
+  <text x="34" y="377" class="step-text">5 · Upload test reports</text>
+  <text x="34" y="393" class="step-text">6 · Tear down</text>
+  <text x="34" y="432" class="cond-label" fill="#16a34a">needs: build</text>
 
-  <rect x="36" y="290" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="305" class="step-text">7 · Test (Spock unit + integration + Testcontainers)</text>
+  <!-- migration-forward-compat: x=296, y=278, w=258, h=130 -->
+  <rect x="296" y="278" width="258" height="130" rx="6" class="mig"/>
+  <text x="316" y="294" class="job-title" fill="#fcd34d">migration-forward-compat</text>
+  <line x1="312" y1="298" x2="548" y2="298" stroke="#d97706" stroke-width="0.5" opacity="0.4"/>
+  <text x="310" y="313" class="step-text">1 · Check for new migrations</text>
+  <text x="310" y="329" class="step-text">2 · Download pre-built PR JAR</text>
+  <text x="310" y="345" class="step-text">3 · Run check-migration-compat.sh</text>
+  <text x="310" y="361" class="step-text">4 · Tick checklist item</text>
+  <text x="310" y="395" class="cond-label" fill="#d97706">needs: build · PR only</text>
 
-  <rect x="36" y="318" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="333" class="step-text">8 · Coverage gate (JaCoCo ≥ 80%)</text>
+  <!-- describe-pr: x=572, y=278, w=258, h=96 -->
+  <rect x="572" y="278" width="258" height="96" rx="6" class="pr-job"/>
+  <text x="592" y="294" class="job-title" fill="#c4b5fd">describe-pr</text>
+  <line x1="588" y1="298" x2="824" y2="298" stroke="#7c3aed" stroke-width="0.5" opacity="0.4"/>
+  <text x="586" y="313" class="step-text">1 · Load prompt from agent md</text>
+  <text x="586" y="329" class="step-text">2 · Generate PR description (Claude)</text>
+  <text x="586" y="362" class="cond-label" fill="#7c3aed">PR opened · not bot</text>
 
-  <rect x="36" y="346" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="361" class="step-text">9 · Tick PR checklist items  [PR only]</text>
+  <!-- pr-review: x=848, y=278, w=232, h=96 -->
+  <rect x="848" y="278" width="232" height="96" rx="6" class="pr-job"/>
+  <text x="868" y="294" class="job-title" fill="#c4b5fd">pr-review</text>
+  <line x1="864" y1="298" x2="1074" y2="298" stroke="#7c3aed" stroke-width="0.5" opacity="0.4"/>
+  <text x="862" y="313" class="step-text">1 · Load review prompt</text>
+  <text x="862" y="329" class="step-text">2 · Review PR with Claude</text>
+  <text x="862" y="362" class="cond-label" fill="#7c3aed">PR · not bot</text>
 
-  <rect x="36" y="374" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="389" class="step-text">10 · Assemble (./gradlew assemble)</text>
+  <!-- ── join: 4 parallel jobs → single flow ── -->
+  <!-- arrows from each job bottom to join bar at y=462 -->
+  <line x1="150" y1="446" x2="150" y2="462" class="arrow"/>
+  <line x1="425" y1="408" x2="425" y2="462" class="arrow"/>
+  <line x1="701" y1="374" x2="701" y2="462" class="arrow"/>
+  <line x1="964" y1="374" x2="964" y2="462" class="arrow"/>
+  <!-- join bar -->
+  <line x1="150" y1="462" x2="964" y2="462" class="fork-bar"/>
+  <!-- arrow down from join to decision -->
+  <line x1="557" y1="462" x2="557" y2="476" class="arrow"/>
 
-  <rect x="36" y="402" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="417" class="step-text">11 · Generate OpenAPI spec</text>
+  <!-- ══════════════════════════════════════════════════
+       DECISION: push to main + PR merge?
+  ══════════════════════════════════════════════════ -->
+  <!-- diamond points: top(557,476) right(667,514) bottom(557,552) left(447,514) -->
+  <polygon points="557,476 667,514 557,552 447,514" class="diamond"/>
+  <text x="557" y="509" text-anchor="middle" class="decision-text">push to main</text>
+  <text x="557" y="522" text-anchor="middle" class="decision-text">+ PR merge?</text>
 
-  <rect x="36" y="430" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.4"/>
-  <text x="46" y="445" class="step-text">12 · Generate SBOM (CycloneDX)</text>
+  <!-- NO path: right → end stub -->
+  <line x1="667" y1="514" x2="740" y2="514" class="arrow"/>
+  <text x="672" y="510" class="no-label">No</text>
+  <rect x="740" y="502" width="60" height="24" rx="12" class="end-node"/>
+  <text x="770" y="518" text-anchor="middle" fill="#94a3b8" font-size="10">skip</text>
 
-  <rect x="36" y="458" width="468" height="22" class="step-box" fill="#1e3a5f" opacity="0.6"/>
-  <text x="46" y="473" class="step-text">13 · Upload artifacts (JAR · OpenAPI · SBOM · analysis reports)</text>
+  <!-- YES path: down from diamond bottom -->
+  <line x1="557" y1="552" x2="557" y2="568" class="arrow"/>
+  <text x="562" y="564" class="yes-label">Yes</text>
 
-  <!-- ═══════════════════════════════════════════════════
-       JOB: blackbox-test  (right column, 6 steps)
-  ═══════════════════════════════════════════════════ -->
-  <rect x="580" y="88" width="500" height="212" rx="8" fill="#0f172a" stroke="#1a3d2b" stroke-width="1.5"/>
-  <rect x="580" y="88" width="500" height="26" class="job-bb job-header"/>
-  <text x="830" y="106" text-anchor="middle" class="job-label">blackbox-test  [needs: build]</text>
+  <!-- ══════════════════════════════════════════════════
+       JOB: gate-publish (small check box)
+  ══════════════════════════════════════════════════ -->
+  <rect x="420" y="568" width="274" height="46" rx="6" class="gate"/>
+  <text x="440" y="584" class="job-title" fill="#d1d5db">gate-publish</text>
+  <line x1="436" y1="588" x2="688" y2="588" stroke="#6b7280" stroke-width="0.5" opacity="0.4"/>
+  <text x="434" y="603" class="step-text">1 · Count commit parents → is this a PR merge?</text>
 
-  <rect x="596" y="122" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.6"/>
-  <text x="606" y="137" class="step-text">1 · Download pre-built JAR artifact</text>
-  <rect x="596" y="150" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.4"/>
-  <text x="606" y="165" class="step-text">2 · Build Docker image</text>
-  <rect x="596" y="178" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.6"/>
-  <text x="606" y="193" class="step-text">3 · Start services (Docker Compose --wait)</text>
-  <rect x="596" y="206" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.4"/>
-  <text x="606" y="221" class="step-text">4 · Run black-box tests (JBehave)</text>
-  <rect x="596" y="234" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.6"/>
-  <text x="606" y="249" class="step-text">5 · Upload black-box test reports</text>
-  <rect x="596" y="262" width="468" height="22" class="step-box" fill="#1a3d2b" opacity="0.4"/>
-  <text x="606" y="277" class="step-text">6 · Tear down</text>
+  <!-- arrow: gate → publish -->
+  <line x1="557" y1="614" x2="557" y2="628" class="arrow"/>
 
-  <!-- ═══════════════════════════════════════════════════
-       JOB: migration-forward-compat  (right, below bb)
-  ═══════════════════════════════════════════════════ -->
-  <rect x="580" y="314" width="500" height="156" rx="8" fill="#0f172a" stroke="#3b2a1a" stroke-width="1.5"/>
-  <rect x="580" y="314" width="500" height="26" class="job-mig job-header"/>
-  <text x="830" y="332" text-anchor="middle" class="job-label">migration-forward-compat  [needs: build · PR only]</text>
-
-  <rect x="596" y="348" width="468" height="22" class="step-box" fill="#3b2a1a" opacity="0.6"/>
-  <text x="606" y="363" class="step-text">1 · Check for new migration files in diff</text>
-  <rect x="596" y="376" width="468" height="22" class="step-box" fill="#3b2a1a" opacity="0.4"/>
-  <text x="606" y="391" class="step-text">2 · Download pre-built PR JAR</text>
-  <rect x="596" y="404" width="468" height="22" class="step-box" fill="#3b2a1a" opacity="0.6"/>
-  <text x="606" y="419" class="step-text">3 · Run scripts/check-migration-compat.sh</text>
-  <rect x="596" y="432" width="468" height="22" class="step-box" fill="#3b2a1a" opacity="0.4"/>
-  <text x="606" y="447" class="step-text">4 · Tick checklist item on success</text>
-
-  <!-- ═══════════════════════════════════════════════════
-       ROW 2: describe-pr · pr-review · gate-publish
-  ═══════════════════════════════════════════════════ -->
-
-  <!-- describe-pr -->
-  <rect x="20" y="516" width="240" height="100" rx="8" fill="#0f172a" stroke="#2d1f42" stroke-width="1.5"/>
-  <rect x="20" y="516" width="240" height="26" class="job-pr job-header"/>
-  <text x="140" y="534" text-anchor="middle" class="job-label">describe-pr  [PR opened]</text>
-  <rect x="36" y="550" width="208" height="22" class="step-box" fill="#2d1f42" opacity="0.6"/>
-  <text x="46" y="565" class="step-text">1 · Load prompt from agent md</text>
-  <rect x="36" y="578" width="208" height="22" class="step-box" fill="#2d1f42" opacity="0.4"/>
-  <text x="46" y="593" class="step-text">2 · Generate PR description (Claude)</text>
-
-  <!-- pr-review -->
-  <rect x="280" y="516" width="240" height="100" rx="8" fill="#0f172a" stroke="#2d1f42" stroke-width="1.5"/>
-  <rect x="280" y="516" width="240" height="26" class="job-pr job-header"/>
-  <text x="400" y="534" text-anchor="middle" class="job-label">pr-review  [PR · not bot]</text>
-  <rect x="296" y="550" width="208" height="22" class="step-box" fill="#2d1f42" opacity="0.6"/>
-  <text x="306" y="565" class="step-text">1 · Load review prompt</text>
-  <rect x="296" y="578" width="208" height="22" class="step-box" fill="#2d1f42" opacity="0.4"/>
-  <text x="306" y="593" class="step-text">2 · Review PR with Claude</text>
-
-  <!-- gate-publish -->
-  <rect x="820" y="516" width="260" height="72" rx="8" fill="#0f172a" stroke="#444" stroke-width="1.5"/>
-  <rect x="820" y="516" width="260" height="26" class="job-gate job-header"/>
-  <text x="950" y="534" text-anchor="middle" class="job-label">gate-publish  [push to main]</text>
-  <rect x="836" y="550" width="228" height="22" class="step-box" fill="#444" opacity="0.6"/>
-  <text x="846" y="565" class="step-text">1 · Check parent-count → PR merge?</text>
-
-  <!-- ═══════════════════════════════════════════════════
-       JOB: publish  (11 steps, 2 columns)
-  ═══════════════════════════════════════════════════ -->
-  <rect x="20" y="636" width="760" height="212" rx="8" fill="#0f172a" stroke="#1f3040" stroke-width="1.5"/>
-  <rect x="20" y="636" width="760" height="26" class="job-publish job-header"/>
-  <text x="400" y="654" text-anchor="middle" class="job-label">publish  [needs: build · blackbox-test · gate-publish · PR merge to main only]</text>
+  <!-- ══════════════════════════════════════════════════
+       JOB: publish
+  ══════════════════════════════════════════════════ -->
+  <rect x="20" y="628" width="1060" height="186" rx="6" class="publish"/>
+  <text x="40" y="644" class="job-title" fill="#7dd3fc">publish</text>
+  <text x="400" y="644" class="cond-label" fill="#0ea5e9">needs: build · blackbox-test · gate-publish</text>
+  <line x1="36" y1="648" x2="1064" y2="648" stroke="#0ea5e9" stroke-width="0.5" opacity="0.4"/>
 
   <!-- left col -->
-  <rect x="36" y="670" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="46" y="685" class="step-text">1 · Download pre-built JAR</text>
-  <rect x="36" y="698" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.4"/>
-  <text x="46" y="713" class="step-text">2 · Publish service JAR to GitHub Packages</text>
-  <rect x="36" y="726" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="46" y="741" class="step-text">3 · Generate client JAR + publish to GitHub Packages</text>
-  <rect x="36" y="754" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.4"/>
-  <text x="46" y="769" class="step-text">4 · Build app Docker image (load, no push yet)</text>
-  <rect x="36" y="782" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="46" y="797" class="step-text">5 · Build BB runner image</text>
-  <rect x="36" y="810" width="360" height="22" class="step-box" fill="#1f3040" opacity="0.4"/>
-  <text x="46" y="825" class="step-text">6 · Scan image with Trivy (CRITICAL/HIGH CVEs)</text>
+  <text x="44" y="663" class="step-text"><tspan class="step-num"> 1 · </tspan>Download pre-built JAR</text>
+  <text x="44" y="679" class="step-text"><tspan class="step-num"> 2 · </tspan>Publish service JAR → GitHub Packages</text>
+  <text x="44" y="695" class="step-text"><tspan class="step-num"> 3 · </tspan>Generate + publish client JAR → GitHub Packages</text>
+  <text x="44" y="711" class="step-text"><tspan class="step-num"> 4 · </tspan>Build app Docker image (load, no push yet)</text>
+  <text x="44" y="727" class="step-text"><tspan class="step-num"> 5 · </tspan>Build BB runner image</text>
+  <text x="44" y="743" class="step-text"><tspan class="step-num"> 6 · </tspan>Scan image with Trivy (CRITICAL/HIGH CVEs)</text>
 
   <!-- right col -->
-  <rect x="416" y="670" width="348" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="426" y="685" class="step-text">7 · Push app image to GHCR (version + sha + latest)</text>
-  <rect x="416" y="698" width="348" height="22" class="step-box" fill="#1f3040" opacity="0.4"/>
-  <text x="426" y="713" class="step-text">8 · Push BB runner image to GHCR</text>
-  <rect x="416" y="726" width="348" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="426" y="741" class="step-text">9 · Download SBOM artifact</text>
-  <rect x="416" y="754" width="348" height="22" class="step-box" fill="#1f3040" opacity="0.4"/>
-  <text x="426" y="769" class="step-text">10 · Download coverage report artifact</text>
-  <rect x="416" y="782" width="348" height="22" class="step-box" fill="#1f3040" opacity="0.6"/>
-  <text x="426" y="797" class="step-text">11 · Create GitHub release (OpenAPI + SBOM + coverage.xml)</text>
+  <text x="564" y="663" class="step-text"><tspan class="step-num"> 7 · </tspan>Push app image → GHCR (version · sha · latest)</text>
+  <text x="564" y="679" class="step-text"><tspan class="step-num"> 8 · </tspan>Push BB runner image → GHCR</text>
+  <text x="564" y="695" class="step-text"><tspan class="step-num"> 9 · </tspan>Download SBOM artifact</text>
+  <text x="564" y="711" class="step-text"><tspan class="step-num">10 · </tspan>Download coverage report artifact</text>
+  <text x="564" y="727" class="step-text"><tspan class="step-num">11 · </tspan>Create GitHub release (OpenAPI · SBOM · coverage.xml)</text>
+  <line x1="554" y1="652" x2="554" y2="808" class="section-sep"/>
 
-  <!-- ═══════════════════════════════════════════════════
-       JOB: smoke-test  (5 steps, 2 columns)
-  ═══════════════════════════════════════════════════ -->
-  <rect x="20" y="868" width="760" height="132" rx="8" fill="#0f172a" stroke="#1a3028" stroke-width="1.5"/>
-  <rect x="20" y="868" width="760" height="26" class="job-smoke job-header"/>
-  <text x="400" y="886" text-anchor="middle" class="job-label">smoke-test  [needs: publish]</text>
+  <!-- arrow: publish → smoke-test -->
+  <line x1="557" y1="814" x2="557" y2="828" class="arrow"/>
 
-  <rect x="36" y="902" width="360" height="22" class="step-box" fill="#1a3028" opacity="0.6"/>
-  <text x="46" y="917" class="step-text">1 · Start services with published GHCR image</text>
-  <rect x="36" y="930" width="360" height="22" class="step-box" fill="#1a3028" opacity="0.4"/>
-  <text x="46" y="945" class="step-text">2 · Smoke test — /actuator/health/liveness</text>
-  <rect x="36" y="958" width="360" height="22" class="step-box" fill="#1a3028" opacity="0.6"/>
-  <text x="46" y="973" class="step-text">3 · Smoke test — /actuator/health/readiness</text>
-  <rect x="416" y="902" width="348" height="22" class="step-box" fill="#1a3028" opacity="0.4"/>
-  <text x="426" y="917" class="step-text">4 · Smoke test — /v3/api-docs</text>
-  <rect x="416" y="930" width="348" height="22" class="step-box" fill="#1a3028" opacity="0.6"/>
-  <text x="426" y="945" class="step-text">5 · Tear down</text>
+  <!-- ══════════════════════════════════════════════════
+       JOB: smoke-test
+  ══════════════════════════════════════════════════ -->
+  <rect x="20" y="828" width="1060" height="102" rx="6" class="smoke"/>
+  <text x="40" y="844" class="job-title" fill="#86efac">smoke-test</text>
+  <text x="400" y="844" class="cond-label" fill="#22c55e">needs: publish</text>
+  <line x1="36" y1="848" x2="1064" y2="848" stroke="#22c55e" stroke-width="0.5" opacity="0.4"/>
 
-  <!-- ═══════════════════════════════════════════════════
-       ARROWS
-  ═══════════════════════════════════════════════════ -->
-  <!-- build → blackbox-test -->
-  <line x1="520" y1="260" x2="574" y2="194" class="arrow-line"/>
-  <text x="530" y="232" fill="#94a3b8" font-size="9">needs: build</text>
+  <text x="44"  y="863" class="step-text"><tspan class="step-num">1 · </tspan>Start services with published GHCR image</text>
+  <text x="44"  y="879" class="step-text"><tspan class="step-num">2 · </tspan>Smoke test — /actuator/health/liveness</text>
+  <text x="44"  y="895" class="step-text"><tspan class="step-num">3 · </tspan>Smoke test — /actuator/health/readiness</text>
+  <text x="564" y="863" class="step-text"><tspan class="step-num">4 · </tspan>Smoke test — /v3/api-docs</text>
+  <text x="564" y="879" class="step-text"><tspan class="step-num">5 · </tspan>Tear down</text>
+  <line x1="554" y1="852" x2="554" y2="924" class="section-sep"/>
 
-  <!-- build → migration -->
-  <line x1="520" y1="390" x2="574" y2="390" class="arrow-line"/>
-  <text x="528" y="384" fill="#94a3b8" font-size="9">PR only</text>
+  <!-- arrow: smoke-test → end -->
+  <line x1="557" y1="930" x2="557" y2="944" class="arrow"/>
 
-  <!-- build → describe-pr -->
-  <line x1="140" y1="496" x2="140" y2="510" class="arrow-line"/>
-
-  <!-- build → pr-review -->
-  <line x1="400" y1="496" x2="400" y2="510" class="arrow-line"/>
-
-  <!-- build + blackbox + gate → publish -->
-  <line x1="270" y1="616" x2="270" y2="630" class="arrow-line"/>
-  <line x1="900" y1="588" x2="620" y2="630" class="arrow-line"/>
-  <text x="680" y="622" fill="#94a3b8" font-size="9">gate: PR merge only</text>
-
-  <!-- publish → smoke-test -->
-  <line x1="400" y1="848" x2="400" y2="862" class="arrow-line"/>
-
-  <!-- ═══════════════════════════════════════════════════
-       LEGEND
-  ═══════════════════════════════════════════════════ -->
-  <rect x="20" y="1020" width="1060" height="148" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-  <rect x="20" y="1020" width="1060" height="22" rx="8" class="legend-head"/>
-  <text x="30" y="1036" class="legend-bold">Step</text>
-  <text x="310" y="1036" class="legend-bold">Description</text>
-  <text x="700" y="1036" class="legend-bold">Benefit</text>
-
-  <rect x="20" y="1042" width="1060" height="18" class="legend-row-a"/>
-  <text x="30" y="1055" class="legend-text">Secret scan (Gitleaks)</text>
-  <text x="310" y="1055" class="legend-text">Scans committed content for leaked secrets/API keys</text>
-  <text x="700" y="1055" class="legend-text">Prevents credential exposure before any artifact is produced</text>
-
-  <rect x="20" y="1060" width="1060" height="18" class="legend-row-b"/>
-  <text x="30" y="1073" class="legend-text">Apply formatting (Spotless)</text>
-  <text x="310" y="1073" class="legend-text">Auto-applies google-java-format; commits back to branch</text>
-  <text x="700" y="1073" class="legend-text">Eliminates style debates; diffs show logic changes only</text>
-
-  <rect x="20" y="1078" width="1060" height="18" class="legend-row-a"/>
-  <text x="30" y="1091" class="legend-text">Static analysis (SpotBugs · PMD · ArchUnit)</text>
-  <text x="310" y="1091" class="legend-text">Bytecode analysis + architectural layer rules + Find-Sec-Bugs</text>
-  <text x="700" y="1091" class="legend-text">Catches NPEs, security bugs, and layer violations before tests run</text>
-
-  <rect x="20" y="1096" width="1060" height="18" class="legend-row-b"/>
-  <text x="30" y="1109" class="legend-text">Kubernetes manifest lint (kube-linter)</text>
-  <text x="310" y="1109" class="legend-text">Checks security context, resource limits, NetworkPolicy</text>
-  <text x="700" y="1109" class="legend-text">Enforces k8s hardening standards on every commit</text>
-
-  <rect x="20" y="1114" width="1060" height="18" class="legend-row-a"/>
-  <text x="30" y="1127" class="legend-text">Test + Coverage gate</text>
-  <text x="310" y="1127" class="legend-text">Spock suite (unit + integration + Testcontainers); JaCoCo ≥ 80%</text>
-  <text x="700" y="1127" class="legend-text">Regression safety net with a hard coverage floor</text>
-
-  <rect x="20" y="1132" width="1060" height="18" class="legend-row-b"/>
-  <text x="30" y="1145" class="legend-text">Black-box tests (JBehave)</text>
-  <text x="310" y="1145" class="legend-text">BDD scenarios against a fully composed Docker stack</text>
-  <text x="700" y="1145" class="legend-text">Validates end-to-end behaviour before any publish step</text>
-
-  <rect x="20" y="1150" width="1060" height="18" class="legend-row-a"/>
-  <text x="30" y="1163" class="legend-text">Migration forward-compat</text>
-  <text x="310" y="1163" class="legend-text">Runs main-branch code against the PR's new DB schema</text>
-  <text x="700" y="1163" class="legend-text">Prevents rolling-update outages from non-backward-compatible migrations</text>
+  <!-- ══════════════════════════════════════════════════
+       END
+  ══════════════════════════════════════════════════ -->
+  <rect x="457" y="944" width="200" height="26" rx="13" class="end-node"/>
+  <text x="557" y="961" text-anchor="middle" fill="#94a3b8" font-size="11">released to production</text>
 </svg>
