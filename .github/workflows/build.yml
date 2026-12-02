@@ -161,7 +161,8 @@ jobs:
         run: docker compose down
 
   # Runs only after build (unit tests) AND blackbox-test both pass.
-  # Generates release artifacts (OpenAPI spec, SBOM) from proven release candidates only.
+  # Produces every distributable artifact from a proven release candidate.
+  # Developers can run any of these Gradle tasks locally to get the same output.
   package:
     needs: [build, blackbox-test]
     runs-on: ubuntu-latest
@@ -180,9 +181,17 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
+      # Boots the app against H2 to export the live API spec.
       - name: Generate OpenAPI spec
         run: ./gradlew generateOpenApiDocs
 
+      # Generates Java source from openapi.json, compiles it, and jars the result.
+      # Depends on generateOpenApiDocs, so the full chain is:
+      #   generateOpenApiDocs → openApiGenerate → compileClientJava → clientJar
+      - name: Generate client JAR
+        run: ./gradlew clientJar
+
+      # Analyses the dependency graph and emits CycloneDX JSON + XML.
       - name: Generate SBOM
         run: ./gradlew cyclonedxBom
 
@@ -191,6 +200,13 @@ jobs:
         with:
           name: openapi-spec
           path: build/docs/openapi/openapi.json
+          retention-days: 14
+
+      - name: Upload client JAR
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: client-jar
+          path: build/libs/vanilla-client-*.jar
           retention-days: 14
 
       - name: Upload SBOM
@@ -369,16 +385,15 @@ jobs:
           path: build/libs/
 
       - name: Publish service JAR to GitHub Packages
-        run: ./gradlew publish
+        run: ./gradlew publishBootPublicationToGitHubPackagesRepository
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate and publish client JAR to GitHub Packages
-        # Runs the full chain: generateOpenApiDocs (boots app against H2) →
-        # openApiGenerate (generates Java source) → clientJar → publish client.
-        # The openapi.json produced here is also used by the GitHub release step below.
-        run: ./gradlew clientJar publishClientPublicationToGitHubPackagesRepository
+      - name: Publish client JAR to GitHub Packages
+        # Generation tasks (generateOpenApiDocs, openApiGenerate, clientJar) are restored
+        # FROM-CACHE by gradle/actions/setup-gradle using entries seeded by the package job.
+        run: ./gradlew publishClientPublicationToGitHubPackagesRepository
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -457,6 +472,12 @@ jobs:
           docker push ghcr.io/bohemian/vanilla-bb:${{ steps.meta.outputs.version }}
           docker push ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
           docker push ghcr.io/bohemian/vanilla-bb:latest
+
+      - name: Download OpenAPI spec
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: openapi-spec
+          path: build/docs/openapi/
 
       - name: Download SBOM
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5

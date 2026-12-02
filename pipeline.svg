@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1040" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1072" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
   <defs>
     <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
       <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/>
@@ -36,7 +36,7 @@
   </defs>
 
   <!-- ── background ── -->
-  <rect class="bg" width="1100" height="1040"/>
+  <rect class="bg" width="1100" height="1072"/>
 
   <!-- ══════════════════════════════════════════════════
        TRIGGER
@@ -126,102 +126,111 @@
   <text x="862" y="342" class="cond-label" fill="#7c3aed">PR · not bot</text>
 
   <!-- ── arrow: blackbox-test → package (bent path below all parallel jobs) ── -->
-  <!-- blackbox-test bottom-centre (150,426) → down → across → into package (540,442) -->
   <polyline points="150,426 150,434 540,434 540,442" class="arrow"/>
 
   <!-- ══════════════════════════════════════════════════
-       JOB: package  (y=442–522)
-       Only generated after build AND blackbox-test pass —
-       so OpenAPI + SBOM are never produced for a failing build.
+       JOB: package  (y=442–554)
+       Produces every distributable artifact.
+       Each Gradle task is independently runnable by developers locally.
   ══════════════════════════════════════════════════ -->
-  <rect x="20" y="442" width="1060" height="80" rx="6" class="pkg"/>
+  <rect x="20" y="442" width="1060" height="112" rx="6" class="pkg"/>
   <text x="40" y="458" class="job-title" fill="#67e8f9">package</text>
   <text x="400" y="458" class="cond-label" fill="#06b6d4">needs: build · blackbox-test</text>
   <line x1="36" y1="462" x2="1064" y2="462" stroke="#06b6d4" stroke-width="0.5" opacity="0.4"/>
-  <text x="44" y="477" class="step-text"><tspan class="step-num">1 · </tspan>Generate OpenAPI spec</text>
-  <text x="44" y="493" class="step-text"><tspan class="step-num">2 · </tspan>Generate SBOM (CycloneDX)</text>
-  <text x="44" y="509" class="step-text"><tspan class="step-num">3 · </tspan>Upload artifacts (OpenAPI · SBOM)</text>
+
+  <!-- steps — left col -->
+  <text x="44" y="477" class="step-text"><tspan class="step-num">1 · </tspan>Generate OpenAPI spec  <tspan class="cond-label">(./gradlew generateOpenApiDocs)</tspan></text>
+  <text x="44" y="493" class="step-text"><tspan class="step-num">2 · </tspan>Generate client JAR  <tspan class="cond-label">(./gradlew clientJar)</tspan></text>
+  <text x="44" y="509" class="step-text"><tspan class="step-num">3 · </tspan>Generate SBOM  <tspan class="cond-label">(./gradlew cyclonedxBom)</tspan></text>
+
+  <!-- steps — right col -->
+  <text x="564" y="477" class="step-text"><tspan class="step-num">4 · </tspan>Upload OpenAPI spec artifact</text>
+  <text x="564" y="493" class="step-text"><tspan class="step-num">5 · </tspan>Upload client JAR artifact</text>
+  <text x="564" y="509" class="step-text"><tspan class="step-num">6 · </tspan>Upload SBOM artifact</text>
+
+  <line x1="554" y1="466" x2="554" y2="548" class="section-sep"/>
 
   <!-- arrow: package → decision -->
-  <line x1="557" y1="522" x2="557" y2="536" class="arrow"/>
+  <line x1="557" y1="554" x2="557" y2="568" class="arrow"/>
 
   <!-- ══════════════════════════════════════════════════
        DECISION: push to main + PR merge?
   ══════════════════════════════════════════════════ -->
-  <!-- diamond points: top(557,536) right(667,574) bottom(557,612) left(447,574) -->
-  <polygon points="557,536 667,574 557,612 447,574" class="diamond"/>
-  <text x="557" y="569" text-anchor="middle" class="decision-text">push to main</text>
-  <text x="557" y="582" text-anchor="middle" class="decision-text">+ PR merge?</text>
+  <!-- diamond points: top(557,568) right(667,606) bottom(557,644) left(447,606) -->
+  <polygon points="557,568 667,606 557,644 447,606" class="diamond"/>
+  <text x="557" y="601" text-anchor="middle" class="decision-text">push to main</text>
+  <text x="557" y="614" text-anchor="middle" class="decision-text">+ PR merge?</text>
 
   <!-- NO path: right → skip -->
-  <line x1="667" y1="574" x2="740" y2="574" class="arrow"/>
-  <text x="672" y="570" class="no-label">No</text>
-  <rect x="740" y="562" width="60" height="24" rx="12" class="end-node"/>
-  <text x="770" y="578" text-anchor="middle" fill="#94a3b8" font-size="10">skip</text>
+  <line x1="667" y1="606" x2="740" y2="606" class="arrow"/>
+  <text x="672" y="602" class="no-label">No</text>
+  <rect x="740" y="594" width="60" height="24" rx="12" class="end-node"/>
+  <text x="770" y="610" text-anchor="middle" fill="#94a3b8" font-size="10">skip</text>
 
   <!-- YES path: down from diamond bottom -->
-  <line x1="557" y1="612" x2="557" y2="626" class="arrow"/>
-  <text x="562" y="622" class="yes-label">Yes</text>
+  <line x1="557" y1="644" x2="557" y2="658" class="arrow"/>
+  <text x="562" y="654" class="yes-label">Yes</text>
 
   <!-- ══════════════════════════════════════════════════
-       JOB: gate-publish  (y=626–672)
+       JOB: gate-publish  (y=658–704)
   ══════════════════════════════════════════════════ -->
-  <rect x="420" y="626" width="274" height="46" rx="6" class="gate"/>
-  <text x="440" y="642" class="job-title" fill="#d1d5db">gate-publish</text>
-  <line x1="436" y1="646" x2="688" y2="646" stroke="#6b7280" stroke-width="0.5" opacity="0.4"/>
-  <text x="434" y="661" class="step-text">1 · Count commit parents → is this a PR merge?</text>
+  <rect x="420" y="658" width="274" height="46" rx="6" class="gate"/>
+  <text x="440" y="674" class="job-title" fill="#d1d5db">gate-publish</text>
+  <line x1="436" y1="678" x2="688" y2="678" stroke="#6b7280" stroke-width="0.5" opacity="0.4"/>
+  <text x="434" y="693" class="step-text">1 · Count commit parents → is this a PR merge?</text>
 
   <!-- arrow: gate-publish → publish -->
-  <line x1="557" y1="672" x2="557" y2="686" class="arrow"/>
+  <line x1="557" y1="704" x2="557" y2="718" class="arrow"/>
 
   <!-- ══════════════════════════════════════════════════
-       JOB: publish  (y=686–872)
+       JOB: publish  (y=718–920)
+       Distributes artifacts to their permanent homes.
   ══════════════════════════════════════════════════ -->
-  <rect x="20" y="686" width="1060" height="186" rx="6" class="publish"/>
-  <text x="40" y="702" class="job-title" fill="#7dd3fc">publish</text>
-  <text x="400" y="702" class="cond-label" fill="#0ea5e9">needs: package · gate-publish</text>
-  <line x1="36" y1="706" x2="1064" y2="706" stroke="#0ea5e9" stroke-width="0.5" opacity="0.4"/>
+  <rect x="20" y="718" width="1060" height="202" rx="6" class="publish"/>
+  <text x="40" y="734" class="job-title" fill="#7dd3fc">publish</text>
+  <text x="400" y="734" class="cond-label" fill="#0ea5e9">needs: package · gate-publish</text>
+  <line x1="36" y1="738" x2="1064" y2="738" stroke="#0ea5e9" stroke-width="0.5" opacity="0.4"/>
 
   <!-- left col -->
-  <text x="44" y="721" class="step-text"><tspan class="step-num"> 1 · </tspan>Download pre-built JAR</text>
-  <text x="44" y="737" class="step-text"><tspan class="step-num"> 2 · </tspan>Publish service JAR → GitHub Packages</text>
-  <text x="44" y="753" class="step-text"><tspan class="step-num"> 3 · </tspan>Generate + publish client JAR → GitHub Packages</text>
-  <text x="44" y="769" class="step-text"><tspan class="step-num"> 4 · </tspan>Build app Docker image (load, no push yet)</text>
-  <text x="44" y="785" class="step-text"><tspan class="step-num"> 5 · </tspan>Build BB runner image</text>
-  <text x="44" y="801" class="step-text"><tspan class="step-num"> 6 · </tspan>Scan image with Trivy (CRITICAL/HIGH CVEs)</text>
+  <text x="44" y="753" class="step-text"><tspan class="step-num"> 1 · </tspan>Publish service JAR → GitHub Packages</text>
+  <text x="44" y="769" class="step-text"><tspan class="step-num"> 2 · </tspan>Publish client JAR → GitHub Packages  <tspan class="cond-label">(cache hit; no regen)</tspan></text>
+  <text x="44" y="785" class="step-text"><tspan class="step-num"> 3 · </tspan>Build app Docker image (load, no push yet)</text>
+  <text x="44" y="801" class="step-text"><tspan class="step-num"> 4 · </tspan>Build BB runner image</text>
+  <text x="44" y="817" class="step-text"><tspan class="step-num"> 5 · </tspan>Scan image with Trivy (CRITICAL/HIGH CVEs)</text>
+  <text x="44" y="833" class="step-text"><tspan class="step-num"> 6 · </tspan>Push app image → GHCR (version · sha · latest)</text>
 
   <!-- right col -->
-  <text x="564" y="721" class="step-text"><tspan class="step-num"> 7 · </tspan>Push app image → GHCR (version · sha · latest)</text>
-  <text x="564" y="737" class="step-text"><tspan class="step-num"> 8 · </tspan>Push BB runner image → GHCR</text>
-  <text x="564" y="753" class="step-text"><tspan class="step-num"> 9 · </tspan>Download SBOM artifact</text>
-  <text x="564" y="769" class="step-text"><tspan class="step-num">10 · </tspan>Download coverage report artifact</text>
-  <text x="564" y="785" class="step-text"><tspan class="step-num">11 · </tspan>Create GitHub release (OpenAPI · SBOM · coverage.xml)</text>
-  <line x1="554" y1="710" x2="554" y2="866" class="section-sep"/>
+  <text x="564" y="753" class="step-text"><tspan class="step-num"> 7 · </tspan>Push BB runner image → GHCR</text>
+  <text x="564" y="769" class="step-text"><tspan class="step-num"> 8 · </tspan>Download OpenAPI spec artifact</text>
+  <text x="564" y="785" class="step-text"><tspan class="step-num"> 9 · </tspan>Download SBOM artifact</text>
+  <text x="564" y="801" class="step-text"><tspan class="step-num">10 · </tspan>Download coverage report artifact</text>
+  <text x="564" y="817" class="step-text"><tspan class="step-num">11 · </tspan>Create GitHub release (OpenAPI · SBOM · coverage.xml)</text>
+  <line x1="554" y1="742" x2="554" y2="914" class="section-sep"/>
 
   <!-- arrow: publish → smoke-test -->
-  <line x1="557" y1="872" x2="557" y2="886" class="arrow"/>
+  <line x1="557" y1="920" x2="557" y2="934" class="arrow"/>
 
   <!-- ══════════════════════════════════════════════════
-       JOB: smoke-test  (y=886–988)
+       JOB: smoke-test  (y=934–1036)
   ══════════════════════════════════════════════════ -->
-  <rect x="20" y="886" width="1060" height="102" rx="6" class="smoke"/>
-  <text x="40" y="902" class="job-title" fill="#86efac">smoke-test</text>
-  <text x="400" y="902" class="cond-label" fill="#22c55e">needs: publish</text>
-  <line x1="36" y1="906" x2="1064" y2="906" stroke="#22c55e" stroke-width="0.5" opacity="0.4"/>
+  <rect x="20" y="934" width="1060" height="102" rx="6" class="smoke"/>
+  <text x="40" y="950" class="job-title" fill="#86efac">smoke-test</text>
+  <text x="400" y="950" class="cond-label" fill="#22c55e">needs: publish</text>
+  <line x1="36" y1="954" x2="1064" y2="954" stroke="#22c55e" stroke-width="0.5" opacity="0.4"/>
 
-  <text x="44"  y="921" class="step-text"><tspan class="step-num">1 · </tspan>Start services with published GHCR image</text>
-  <text x="44"  y="937" class="step-text"><tspan class="step-num">2 · </tspan>Smoke test — /actuator/health/liveness</text>
-  <text x="44"  y="953" class="step-text"><tspan class="step-num">3 · </tspan>Smoke test — /actuator/health/readiness</text>
-  <text x="564" y="921" class="step-text"><tspan class="step-num">4 · </tspan>Smoke test — /v3/api-docs</text>
-  <text x="564" y="937" class="step-text"><tspan class="step-num">5 · </tspan>Tear down</text>
-  <line x1="554" y1="910" x2="554" y2="982" class="section-sep"/>
+  <text x="44"  y="969" class="step-text"><tspan class="step-num">1 · </tspan>Start services with published GHCR image</text>
+  <text x="44"  y="985" class="step-text"><tspan class="step-num">2 · </tspan>Smoke test — /actuator/health/liveness</text>
+  <text x="44"  y="1001" class="step-text"><tspan class="step-num">3 · </tspan>Smoke test — /actuator/health/readiness</text>
+  <text x="564" y="969" class="step-text"><tspan class="step-num">4 · </tspan>Smoke test — /v3/api-docs</text>
+  <text x="564" y="985" class="step-text"><tspan class="step-num">5 · </tspan>Tear down</text>
+  <line x1="554" y1="958" x2="554" y2="1030" class="section-sep"/>
 
   <!-- arrow: smoke-test → end -->
-  <line x1="557" y1="988" x2="557" y2="1002" class="arrow"/>
+  <line x1="557" y1="1036" x2="557" y2="1050" class="arrow"/>
 
   <!-- ══════════════════════════════════════════════════
        END
   ══════════════════════════════════════════════════ -->
-  <rect x="457" y="1002" width="200" height="26" rx="13" class="end-node"/>
-  <text x="557" y="1019" text-anchor="middle" fill="#94a3b8" font-size="11">released to production</text>
+  <rect x="457" y="1050" width="200" height="26" rx="13" class="end-node"/>
+  <text x="557" y="1067" text-anchor="middle" fill="#94a3b8" font-size="11">released to production</text>
 </svg>
