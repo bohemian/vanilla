@@ -2,7 +2,8 @@
 
 Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lombok, full CI/CD pipeline.
 
-[![Pipeline diagram](pipeline.svg)](pipeline.svg)
+[![Build pipeline](doc/build.svg)](doc/build.svg)
+[![Publish pipeline](doc/publish.svg)](doc/publish.svg)
 
 ## Prerequisites
 
