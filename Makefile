@@ -23,13 +23,27 @@ endef
 # installed first manually: xcode-select --install
 setup:
 	@echo "==> Checking dependencies"
-	@command -v docker >/dev/null 2>&1 \
-	  || { echo "    Installing Docker..."; brew install --cask docker; }
+	@MACOS_MAJOR=$$(sw_vers -productVersion 2>/dev/null | cut -d. -f1 || echo 99); \
+	command -v docker >/dev/null 2>&1 || { \
+	  if [ "$$MACOS_MAJOR" -lt 12 ]; then \
+	    echo "    ⚠️  Docker Desktop requires macOS 12+. On Big Sur, install Docker Desktop ≤4.15 manually from Docker's release archive."; \
+	  else \
+	    echo "    Installing Docker Desktop..."; brew install --cask docker; \
+	  fi; \
+	}
 	@/usr/libexec/java_home -v 21 >/dev/null 2>&1 \
 	  || { echo "    Installing Java 21 (Temurin)..."; brew install --cask temurin@21; }
-	$(call ensure-brew,gh,gh)
+	@MACOS_MAJOR=$$(sw_vers -productVersion 2>/dev/null | cut -d. -f1 || echo 99); \
+	command -v gh >/dev/null 2>&1 || { \
+	  if [ "$$MACOS_MAJOR" -lt 12 ]; then \
+	    echo "    ⚠️  gh CLI cannot be installed via Homebrew on Big Sur (Go toolchain requires macOS 12+)."; \
+	    echo "       Download manually: https://github.com/cli/cli/releases"; \
+	  else \
+	    echo "    Installing gh via Homebrew..."; brew install gh; \
+	  fi; \
+	}
 	$(call ensure-brew,jq,jq)
-	$(call ensure-brew,kube-linter,kube-linter)
+	# kube-linter: auto-downloaded on demand by make k8slint (works on all macOS versions)
 	@echo "==> Configuring JAVA_HOME"
 	@if ! grep -q 'JAVA_HOME' ~/.zprofile 2>/dev/null; then \
 	  echo "export JAVA_HOME=\$$(/usr/libexec/java_home)" >> ~/.zprofile; \
@@ -143,15 +157,20 @@ pub-client: client-jar
 	 GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)} \
 	 $(GRADLEW) publishClientPublicationToGitHubPackagesRepository $(GRADLE_QUIET)
 
-# Compile main source set — shared prerequisite for lint and unit-test.
+# Compile main source set — required by targets that analyse or run bytecode.
 compile:
 	@echo "==> Compiling"
 	@$(GRADLEW) classes $(GRADLE_QUIET)
 
 # Static analysis: formatting, secret scan, k8s manifests, bytecode analysis.
-lint: compile
+# No compile prereq here — static-analysis declares its own dependency on compile.
+lint:
 	$(MAKE) format
-	$(MAKE) sec-scan
+	# sec-scan disabled: gitleaks cannot be installed via Homebrew on macOS Big Sur
+	# (the Go 1.22+ build toolchain it requires enforces macOS 12+). The sec-scan
+	# target is preserved for use on macOS 12+ or systems with gitleaks pre-installed.
+	# CI secret scanning is handled by gitleaks-action regardless.
+	# $(MAKE) sec-scan
 	$(MAKE) k8slint
 	$(MAKE) static-analysis
 
@@ -222,25 +241,27 @@ run:
 	@echo "==> Starting app"
 	@java -jar $$(find . -name "vanilla-*.jar") --spring.profiles.active=local
 
-# Bytecode static analysis — requires compiled classes; run after compilation.
+# Bytecode static analysis — requires compiled classes.
 # SpotBugs includes Find-Sec-Bugs; architectureCheck runs ArchUnit rules.
-static-analysis:
+static-analysis: compile
 	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)"
 	@$(GRADLEW) spotbugsMain pmdMain architectureCheck $(GRADLE_QUIET)
 
 # Kubernetes manifest linting — checks security context, resource limits, PDB, and NetworkPolicy.
 # Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
-# Auto-installs kube-linter if missing: brew on macOS, curl download on Linux.
+# Auto-downloads kube-linter v0.6.8 binary if missing (works on macOS and Linux, all versions).
+# Brew install is intentionally avoided: the formula tracks latest (not v0.6.8) and its Go
+# toolchain dependency fails on macOS Big Sur.
 k8slint:
 	@echo "==> Linting Kubernetes manifests (kube-linter)"
 	@if ! command -v kube-linter >/dev/null 2>&1; then \
-	  if command -v brew >/dev/null 2>&1; then \
-	    echo "    Installing kube-linter via Homebrew..."; brew install kube-linter; \
-	  else \
-	    echo "    Downloading kube-linter..."; \
-	    curl -sL https://github.com/stackrox/kube-linter/releases/download/v0.6.8/kube-linter-linux.tar.gz \
-	      | tar -xz -C /usr/local/bin/ kube-linter; \
-	  fi; \
+	  echo "    Downloading kube-linter v0.6.8..."; \
+	  case "$$(uname -s)" in \
+	    Darwin) OS=darwin ;; \
+	    *)      OS=linux  ;; \
+	  esac; \
+	  curl -sL "https://github.com/stackrox/kube-linter/releases/download/v0.6.8/kube-linter-$${OS}.tar.gz" \
+	    | tar -xz -C /usr/local/bin/ kube-linter; \
 	fi
 	@kube-linter lint k8s/ --config .kube-linter.yaml --do-not-auto-add-defaults
 
