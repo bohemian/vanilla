@@ -5,9 +5,8 @@ on:
   pull_request:
 
 permissions:
-  contents: write
-  id-token: write
-  pull-requests: write
+  contents: write    # Spotless formatting commit
+  pull-requests: write  # PR checklist tick
 
 jobs:
   build:
@@ -47,7 +46,7 @@ jobs:
           # Rebase before committing to avoid conflicts if the branch moved
           # between the checkout and this step (e.g. concurrent pushes).
           git pull --rebase origin ${{ github.head_ref || github.ref_name }}
-          ./gradlew spotlessApply
+          make format
           if ! git diff --quiet; then
             git add -A
             git commit -m "chore: apply Spotless formatting"
@@ -59,22 +58,19 @@ jobs:
       # Find-Sec-Bugs runs as a SpotBugs plugin — no separate step needed.
       # architectureCheck runs ArchUnit rules (layer isolation, @Valid enforcement, cycle detection).
       - name: Static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)
-        run: ./gradlew spotbugsMain pmdMain architectureCheck
+        run: make static-analysis
 
       # kube-linter checks security context, resource limits/requests, and NetworkPolicy.
       # Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
-      # --do-not-auto-add-defaults suppresses built-in defaults (e.g. latest-tag) not in our config.
+      # make k8slint auto-installs kube-linter via curl on Linux if not already present.
       - name: Kubernetes manifest lint (kube-linter)
-        run: |
-          curl -sL https://github.com/stackrox/kube-linter/releases/download/v0.6.8/kube-linter-linux.tar.gz \
-            | tar -xz -C /usr/local/bin/ kube-linter
-          kube-linter lint k8s/ --config .kube-linter.yaml --do-not-auto-add-defaults
+        run: make k8slint
 
       - name: Test
-        run: ./gradlew test
+        run: make test
 
       - name: Coverage gate
-        run: ./gradlew jacocoTestCoverageVerification
+        run: make coverage
 
       # Tick off checklist items whose corresponding CI steps have passed.
       # Only runs on PRs; skipped on direct pushes.
@@ -94,7 +90,7 @@ jobs:
           PYEOF
 
       - name: Assemble
-        run: ./gradlew assemble
+        run: make assemble
 
       - name: Upload analysis reports
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -109,7 +105,6 @@ jobs:
   blackbox-test:
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
@@ -128,24 +123,101 @@ jobs:
       - name: Assemble
         # Build the JAR from source, then build the Docker image — no artifact downloads.
         run: |
-          ./gradlew assemble
+          make assemble
           docker build -t vanilla:blackbox .
 
       - name: Start services
         run: VANILLA_IMAGE=vanilla:blackbox docker compose up --no-build --wait --wait-timeout 210
 
       - name: Run black-box tests
-        run: ./gradlew blackboxTest
+        run: make bb-test
 
       - name: Tear down
         if: always()
         run: docker compose down
 
-  # Runs only after build (unit tests) AND blackbox-test both pass.
+  migration-forward-compat:
+    # Verifies that the current production binary (main branch) survives a rolling update:
+    # compile main, inject this branch's new migration files, start the full stack so Flyway
+    # applies the new schema, then run main's own black-box suite.
+    # Skips entirely when the branch introduces no new migration files.
+    needs: [blackbox-test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Check for new migrations
+        id: check
+        run: |
+          # On pull_request events github.base_ref is the target branch name.
+          # On push events it is empty; fall back to main.
+          BASE="${{ github.base_ref }}"
+          [ -z "$BASE" ] && BASE="main"
+          git fetch origin "$BASE" --depth=1
+          NEW=$(git diff "origin/$BASE"..HEAD \
+            --name-only --diff-filter=A -- 'src/main/resources/db/migration/*.sql')
+          if [ -n "$NEW" ]; then
+            echo "New migration files:"
+            echo "$NEW"
+            echo "found=true" >> $GITHUB_OUTPUT
+          else
+            echo "No new migrations — skipping"
+            echo "found=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Set up Java 25
+        if: steps.check.outputs.found == 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        if: steps.check.outputs.found == 'true'
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+
+      - name: Overlay main branch code with new migrations
+        if: steps.check.outputs.found == 'true'
+        run: |
+          BASE="${{ github.base_ref }}"
+          [ -z "$BASE" ] && BASE="main"
+          # Stash new migration files introduced by this branch
+          git diff "origin/$BASE"..HEAD --name-only --diff-filter=A \
+            -- 'src/main/resources/db/migration/*.sql' \
+            | xargs -I{} cp {} /tmp/
+          # Switch the working tree to main branch code
+          git checkout "origin/$BASE" -- .
+          # Overlay the new migration files onto the main branch working tree
+          cp /tmp/*.sql src/main/resources/db/migration/
+
+      - name: Compile
+        if: steps.check.outputs.found == 'true'
+        # chmod needed: git checkout origin/main -- . resets file modes
+        run: |
+          chmod +x gradlew
+          make assemble
+          docker build -t vanilla:compat .
+
+      - name: Start services
+        if: steps.check.outputs.found == 'true'
+        run: VANILLA_IMAGE=vanilla:compat docker compose up --no-build --wait --wait-timeout 210
+
+      - name: Run black-box tests
+        if: steps.check.outputs.found == 'true'
+        run: make bb-test
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  # Runs only after blackbox-test AND migration-forward-compat both pass.
   # Produces every distributable artifact from a proven release candidate.
   # Developers can run any of these Gradle tasks locally to get the same output.
   package:
-    needs: [build, blackbox-test]
+    needs: [blackbox-test, migration-forward-compat]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -164,17 +236,17 @@ jobs:
 
       # Boots the app against H2 to export the live API spec.
       - name: Generate OpenAPI spec
-        run: ./gradlew generateOpenApiDocs
+        run: make openapi
 
       # Generates Java source from openapi.json, compiles it, and jars the result.
       # Depends on generateOpenApiDocs, so the full chain is:
       #   generateOpenApiDocs → openApiGenerate → compileClientJava → clientJar
       - name: Generate client JAR
-        run: ./gradlew clientJar
+        run: make client-jar
 
       # Analyses the dependency graph and emits CycloneDX JSON + XML.
       - name: Generate SBOM
-        run: ./gradlew cyclonedxBom
+        run: make sbom
 
       - name: Upload OpenAPI spec
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -198,281 +270,3 @@ jobs:
             build/reports/bom.json
             build/reports/bom.xml
           retention-days: 90
-
-  migration-forward-compat:
-    # Verifies that the main branch code (current production) can run against the new schema
-    # produced by this PR's migrations.  This covers the rolling-update window where old pods
-    # are serving traffic after the migrate Job has committed the new schema.
-    # Runs scripts/check-migration-compat.sh — the same script developers run locally.
-    needs: build
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
-      - name: Check for new migrations
-        id: check
-        run: |
-          git fetch origin ${{ github.base_ref }} --depth=1
-          NEW=$(git diff origin/${{ github.base_ref }}..HEAD \
-            --name-only --diff-filter=A -- 'src/main/resources/db/migration/*.sql')
-          if [ -n "$NEW" ]; then
-            echo "New migration files:"
-            echo "$NEW"
-            echo "found=true" >> $GITHUB_OUTPUT
-          else
-            echo "No new migrations in this PR — skipping"
-            echo "found=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Set up Java 25
-        if: steps.check.outputs.found == 'true'
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Gradle
-        if: steps.check.outputs.found == 'true'
-        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
-
-      - name: Grant execute permission
-        if: steps.check.outputs.found == 'true'
-        run: chmod +x gradlew
-
-      - name: Assemble
-        if: steps.check.outputs.found == 'true'
-        run: ./gradlew assemble
-
-      - name: Run migration forward-compat check
-        if: steps.check.outputs.found == 'true'
-        run: scripts/check-migration-compat.sh
-
-      - name: Tick checklist item on success
-        if: steps.check.outputs.found == 'true'
-        run: |
-          python3 - <<'PYEOF'
-          import subprocess, json, re
-          pr = '${{ github.event.pull_request.number }}'
-          body = json.loads(subprocess.check_output(['gh', 'pr', 'view', pr, '--json', 'body']))['body'] or ''
-          body = re.sub(r'- \[ \] (New migrations are additive-only)', r'- [x] \1', body)
-          subprocess.run(['gh', 'pr', 'edit', pr, '--body', body], check=True)
-          PYEOF
-
-  describe-pr:
-    runs-on: ubuntu-latest
-    # Only on first open — not on every subsequent push to the branch.
-    # Skips the bot to avoid rewriting a description the bot itself just set.
-    if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.actor != 'github-actions[bot]'
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0  # full history needed for git diff origin/<base>...HEAD
-      - name: Load prompt
-        id: prompt
-        run: |
-          PROMPT=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/pr-description/pr-description.md)
-          echo "content<<EOF" >> $GITHUB_OUTPUT
-          echo "$PROMPT" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      - name: Generate PR description
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          claude_args: '--allowedTools "Bash(git:*,gh:*)"'
-          prompt: ${{ steps.prompt.outputs.content }}
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
-          GITHUB_BASE_REF: ${{ github.base_ref }}
-
-  pr-review:
-    runs-on: ubuntu-latest
-    # Exclude github-actions[bot] to prevent an infinite loop: the bot's own Spotless
-    # formatting commit would otherwise re-trigger another review.
-    if: github.event_name == 'pull_request' && github.actor != 'github-actions[bot]'
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Load review prompt
-        id: prompt
-        run: |
-          PROMPT=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/pr-review/pr-review.md)
-          echo "content<<EOF" >> $GITHUB_OUTPUT
-          echo "$PROMPT" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      - name: Review PR with Claude
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          claude_args: '--allowedTools "Read,Grep,Glob,Edit,Write,Bash(git:*)"'
-          prompt: ${{ steps.prompt.outputs.content }}
-
-  # Determines whether the push to main was a PR merge (2-parent merge commit)
-  # or a direct push (1-parent commit). Only PR merges should trigger publish.
-  gate-publish:
-    runs-on: ubuntu-latest
-    # Must be scoped to push-to-main: on pull_request events GitHub creates a temporary
-    # 2-parent merge ref, which would fool the parent-count check and trigger publish
-    # on every PR open/update if this guard were absent.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    outputs:
-      should_publish: ${{ steps.check.outputs.should_publish }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 2  # need the parent commit(s) to count them; default depth 1 is insufficient
-      - name: Check if PR merge commit
-        id: check
-        run: |
-          parents=$(git log -1 --format="%P" | wc -w | tr -d ' ')
-          echo "should_publish=$([ "$parents" -gt 1 ] && echo true || echo false)" >> $GITHUB_OUTPUT
-
-  publish:
-    needs: [package, gate-publish]
-    runs-on: ubuntu-latest
-    # gate-publish is skipped on non-push events, which also skips this job automatically.
-    if: needs.gate-publish.outputs.should_publish == 'true'
-    permissions:
-      contents: write  # needed to create GitHub releases
-      packages: write
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
-      - name: Set up Java 25
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
-
-      - name: Grant execute permission
-        run: chmod +x gradlew
-
-      - name: Publish service JAR to GitHub Packages
-        run: ./gradlew publishBootPublicationToGitHubPackagesRepository
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish client JAR to GitHub Packages
-        # Generation tasks (generateOpenApiDocs, openApiGenerate, clientJar) are restored
-        # FROM-CACHE by gradle/actions/setup-gradle using entries seeded by the package job.
-        run: ./gradlew publishClientPublicationToGitHubPackagesRepository
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract version
-        id: meta
-        run: |
-          VERSION=$(./gradlew properties -q | grep '^version:' | awk '{print $2}')
-          SHA=$(git rev-parse --short HEAD)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "sha=$SHA" >> $GITHUB_OUTPUT
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Build into the local Docker daemon only — do not push yet.
-      # The image must be local for Trivy to scan it without registry auth.
-      - name: Build app image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          push: false
-          load: true
-          tags: |
-            ghcr.io/bohemian/vanilla:${{ steps.meta.outputs.version }}
-            ghcr.io/bohemian/vanilla:sha-${{ steps.meta.outputs.sha }}
-            ghcr.io/bohemian/vanilla:latest
-
-      # BB runner image — used by k8s/verify-job.yaml.tpl to run the
-      # post-deploy verification suite against each new candidate pod.
-      - name: Build BB runner image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: Dockerfile.bb
-          push: false
-          load: true
-          tags: |
-            ghcr.io/bohemian/vanilla-bb:${{ steps.meta.outputs.version }}
-            ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
-            ghcr.io/bohemian/vanilla-bb:latest
-
-      # Scan always passes — vulnerabilities are surfaced as a warning annotation
-      # and visible in the job log, but do not block the publish.
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
-        with:
-          image-ref: ghcr.io/bohemian/vanilla:latest
-          format: json
-          output: trivy-results.json
-          exit-code: '0'
-          severity: CRITICAL,HIGH
-
-      - name: Warn on vulnerabilities
-        run: |
-          COUNT=$(jq '[.Results[]?.Vulnerabilities[]?] | length' trivy-results.json)
-          if [ "$COUNT" -gt 0 ]; then
-            echo "::warning::Trivy found $COUNT CRITICAL/HIGH CVE(s) in the container image — review trivy-results.json"
-          else
-            echo "Container scan clean."
-          fi
-
-      # Only reached if the Trivy scan above passes.
-      - name: Push app image
-        run: |
-          docker push ghcr.io/bohemian/vanilla:${{ steps.meta.outputs.version }}
-          docker push ghcr.io/bohemian/vanilla:sha-${{ steps.meta.outputs.sha }}
-          docker push ghcr.io/bohemian/vanilla:latest
-
-      - name: Push BB runner image
-        run: |
-          docker push ghcr.io/bohemian/vanilla-bb:${{ steps.meta.outputs.version }}
-          docker push ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
-          docker push ghcr.io/bohemian/vanilla-bb:latest
-
-      - name: Download OpenAPI spec
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: openapi-spec
-          path: build/docs/openapi/
-
-      - name: Download SBOM
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: sbom
-          path: build/reports/
-
-      - name: Download coverage report
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: analysis-reports
-          path: build/reports/
-
-      - name: Create GitHub release and attach artifacts
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="v${{ steps.meta.outputs.version }}-sha-${{ steps.meta.outputs.sha }}"
-          gh release create "$TAG" \
-            --title "$TAG" \
-            --generate-notes \
-            "build/docs/openapi/openapi.json#openapi.json" \
-            "build/reports/bom.json#sbom.json" \
-            "build/reports/bom.xml#sbom.xml" \
-            "build/reports/jacoco/test/jacocoTestReport.xml#coverage.xml"
-

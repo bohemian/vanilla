@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all build clean run test lint k8slint blackbox format review hooks audit mutate clean-gh-runs deploy setup branch release
+.PHONY: all compile lint build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -89,9 +89,127 @@ format:
 	@echo "==> Applying Spotless formatting"
 	@$(GRADLEW) spotlessApply $(GRADLE_QUIET)
 
-build: format
-	@echo "==> Assembling application"
+# Secret scan — no prereqs (CI uses gitleaks-action; this is for local dev)
+sec-scan:
+	@echo "==> Secret scan (Gitleaks)"
+	$(call ensure-brew,gitleaks,gitleaks)
+	@gitleaks detect --source . --verbose
+
+test:
+	@echo "==> Running unit tests"
+	@$(GRADLEW) test $(GRADLE_QUIET)
+
+# Coverage gate — test must pass first; Gradle skips :test if already up-to-date
+coverage: test
+	@echo "==> Coverage gate (JaCoCo ≥ 80%)"
+	@$(GRADLEW) jacocoTestCoverageVerification $(GRADLE_QUIET)
+
+# Compile and assemble JARs (no tests)
+assemble:
+	@echo "==> Assembling JARs"
 	@$(GRADLEW) assemble $(GRADLE_QUIET)
+
+# Run only the black-box test task (services must already be running)
+bb-test:
+	@echo "==> Running black-box tests"
+	@$(GRADLEW) blackboxTest $(GRADLE_QUIET)
+
+# Generate OpenAPI spec (boots app against H2)
+openapi:
+	@echo "==> Generating OpenAPI spec"
+	@$(GRADLEW) generateOpenApiDocs $(GRADLE_QUIET)
+
+# Generate client JAR from the OpenAPI spec
+client-jar: openapi
+	@echo "==> Generating client JAR"
+	@$(GRADLEW) clientJar $(GRADLE_QUIET)
+
+# Generate SBOM (CycloneDX JSON + XML)
+sbom:
+	@echo "==> Generating SBOM"
+	@$(GRADLEW) cyclonedxBom $(GRADLE_QUIET)
+
+# Publish service JAR to GitHub Packages
+pub-jar:
+	@echo "==> Publishing service JAR to GitHub Packages"
+	@GITHUB_ACTOR=$${GITHUB_ACTOR:-$$(gh api user -q .login)} \
+	 GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)} \
+	 $(GRADLEW) publishBootPublicationToGitHubPackagesRepository $(GRADLE_QUIET)
+
+# Publish client JAR to GitHub Packages (generates client-jar first if needed)
+pub-client: client-jar
+	@echo "==> Publishing client JAR to GitHub Packages"
+	@GITHUB_ACTOR=$${GITHUB_ACTOR:-$$(gh api user -q .login)} \
+	 GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)} \
+	 $(GRADLEW) publishClientPublicationToGitHubPackagesRepository $(GRADLE_QUIET)
+
+# Compile main source set — shared prerequisite for lint and build.
+compile:
+	@echo "==> Compiling"
+	@$(GRADLEW) classes $(GRADLE_QUIET)
+
+# All static analysis: pre-compile checks (format, secrets, k8s) + bytecode analysis.
+lint: compile
+	$(MAKE) format
+	$(MAKE) sec-scan
+	$(MAKE) k8slint
+	$(MAKE) static-analysis
+
+# Non-docker tests and coverage gate.
+build: compile
+	$(MAKE) coverage
+
+# Package distributable artefacts: OpenAPI spec, client JAR, SBOM.
+# artefacts/ contains everything needed for a release.
+package: blackbox
+	$(MAKE) openapi
+	$(MAKE) client-jar
+	$(MAKE) sbom
+	@echo "==> Staging artefacts"
+	@rm -rf artefacts && mkdir -p artefacts
+	@find build/libs -name 'vanilla-[0-9]*.jar' ! -name '*-plain.jar' -exec cp {} artefacts/ \;
+	@find build/libs -name 'vanilla-client-*.jar' -exec cp {} artefacts/ \;
+	@cp build/docs/openapi/openapi.json artefacts/
+	@cp build/reports/bom.json artefacts/sbom.json
+	@cp build/reports/bom.xml artefacts/sbom.xml
+	@cp build/reports/jacoco/test/jacocoTestReport.xml artefacts/coverage.xml
+	@echo "==> artefacts/ ready: $$(ls artefacts/ | tr '\n' ' ')"
+
+# Publish all artefacts to GitHub Packages + GHCR and create a GitHub release.
+# Requires: gh auth login (or GITHUB_ACTOR + GITHUB_TOKEN env vars)
+publish: package
+	@echo "==> Publishing JARs to GitHub Packages"
+	$(MAKE) pub-jar
+	$(MAKE) pub-client
+	@echo "==> Publishing Docker images to GHCR"
+	@set -e; \
+	 VERSION=$$($(GRADLEW) properties -q 2>/dev/null | grep '^version:' | awk '{print $$2}'); \
+	 SHA=$$(git rev-parse --short HEAD); \
+	 TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)}; \
+	 ACTOR=$${GITHUB_ACTOR:-$$(gh api user -q .login)}; \
+	 echo "$$TOKEN" | docker login ghcr.io -u "$$ACTOR" --password-stdin; \
+	 docker build -t ghcr.io/bohemian/vanilla:$$VERSION \
+	              -t ghcr.io/bohemian/vanilla:sha-$$SHA \
+	              -t ghcr.io/bohemian/vanilla:latest .; \
+	 docker build -f Dockerfile.bb \
+	              -t ghcr.io/bohemian/vanilla-bb:$$VERSION \
+	              -t ghcr.io/bohemian/vanilla-bb:sha-$$SHA \
+	              -t ghcr.io/bohemian/vanilla-bb:latest .; \
+	 docker push ghcr.io/bohemian/vanilla:$$VERSION; \
+	 docker push ghcr.io/bohemian/vanilla:sha-$$SHA; \
+	 docker push ghcr.io/bohemian/vanilla:latest; \
+	 docker push ghcr.io/bohemian/vanilla-bb:$$VERSION; \
+	 docker push ghcr.io/bohemian/vanilla-bb:sha-$$SHA; \
+	 docker push ghcr.io/bohemian/vanilla-bb:latest
+	@echo "==> Creating GitHub release"
+	@VERSION=$$($(GRADLEW) properties -q 2>/dev/null | grep '^version:' | awk '{print $$2}'); \
+	 SHA=$$(git rev-parse --short HEAD); \
+	 TAG="v$$VERSION-sha-$$SHA"; \
+	 gh release create "$$TAG" --title "$$TAG" --generate-notes \
+	   "artefacts/openapi.json#openapi.json" \
+	   "artefacts/sbom.json#sbom.json" \
+	   "artefacts/sbom.xml#sbom.xml" \
+	   "artefacts/coverage.xml#coverage.xml"
 
 clean:
 	@echo "==> Cleaning build outputs"
@@ -101,45 +219,68 @@ run:
 	@echo "==> Starting app"
 	@java -jar $$(find . -name "vanilla-*.jar") --spring.profiles.active=local
 
-test:
-	@echo "==> Running unit tests"
-	@$(GRADLEW) test $(GRADLE_QUIET)
-
-# Static analysis — independent of tests; run to catch bugs and style issues.
-# SpotBugs includes Find-Sec-Bugs; Error Prone runs automatically during compilation.
-# architectureCheck runs ArchUnit rules (layer isolation, @Valid enforcement, cycle detection).
-lint:
+# Bytecode static analysis — requires compiled classes; run after compilation.
+# SpotBugs includes Find-Sec-Bugs; architectureCheck runs ArchUnit rules.
+static-analysis:
 	@echo "==> Running static analysis (SpotBugs + Find-Sec-Bugs + PMD + ArchUnit)"
 	@$(GRADLEW) spotbugsMain pmdMain architectureCheck $(GRADLE_QUIET)
 
 # Kubernetes manifest linting — checks security context, resource limits, PDB, and NetworkPolicy.
 # Template files (*.yaml.tpl) contain envsubst variables and are skipped automatically.
+# Auto-installs kube-linter if missing: brew on macOS, curl download on Linux.
 k8slint:
 	@echo "==> Linting Kubernetes manifests (kube-linter)"
+	@if ! command -v kube-linter >/dev/null 2>&1; then \
+	  if command -v brew >/dev/null 2>&1; then \
+	    echo "    Installing kube-linter via Homebrew..."; brew install kube-linter; \
+	  else \
+	    echo "    Downloading kube-linter..."; \
+	    curl -sL https://github.com/stackrox/kube-linter/releases/download/v0.6.8/kube-linter-linux.tar.gz \
+	      | tar -xz -C /usr/local/bin/ kube-linter; \
+	  fi; \
+	fi
 	@kube-linter lint k8s/ --config .kube-linter.yaml --do-not-auto-add-defaults
 
-# Build the app, start it in Docker, run black-box tests, then tear down.
-# Self-contained: no running app required beforehand.
-blackbox:
+# Black-box test cycle: standard bb tests + migration forward-compat (when new migrations exist).
+# Uses a git worktree for the compat overlay so the working tree is never modified.
+blackbox: lint build
 	@echo "==> Tearing down any existing services"
 	docker compose down -v >/dev/null 2>&1; true
-	@echo "==> Building JAR"
-	@$(GRADLEW) bootJar $(GRADLE_QUIET)
+	$(MAKE) assemble
 	@echo "==> Building Docker image"
 	docker build -t vanilla:blackbox . -q
 	@echo "==> Starting services"
 	VANILLA_IMAGE=vanilla:blackbox docker compose up --no-build --wait --wait-timeout 210 >/dev/null \
-	  || { echo "==> App failed to become healthy — container logs:"; docker compose logs app; docker compose down >/dev/null 2>&1; exit 1; }
-	@echo "==> Running black-box tests"
-	@$(GRADLEW) blackboxTest $(GRADLE_QUIET); EXIT=$$?; docker compose down -v >/dev/null 2>&1; exit $$EXIT
+	  || { echo "==> App failed to become healthy — container logs:"; docker compose logs app; docker compose down -v >/dev/null 2>&1; exit 1; }
+	$(MAKE) bb-test || { docker compose down -v >/dev/null 2>&1; exit 1; }
+	docker compose down -v >/dev/null 2>&1
+	@echo "==> Migration forward-compat check"
+	@git fetch origin main --depth=1 2>/dev/null; \
+	NEW=$$(git diff origin/main..HEAD --name-only --diff-filter=A \
+	  -- 'src/main/resources/db/migration/*.sql' 2>/dev/null); \
+	if [ -z "$$NEW" ]; then \
+	  echo "    No new migrations — skipping forward-compat test"; \
+	else \
+	  echo "    New migrations detected — running forward-compat test"; \
+	  WORKTREE=$$(mktemp -d); \
+	  git worktree add --detach "$$WORKTREE" origin/main; \
+	  echo "$$NEW" | xargs -I{} cp -- {} "$$WORKTREE/src/main/resources/db/migration/"; \
+	  chmod +x "$$WORKTREE/gradlew"; \
+	  (cd "$$WORKTREE" && ./gradlew assemble $(GRADLE_QUIET)); \
+	  docker build -t vanilla:compat "$$WORKTREE"; \
+	  VANILLA_IMAGE=vanilla:compat docker compose up --no-build --wait --wait-timeout 210 >/dev/null \
+	    || { echo "==> Compat app failed — container logs:"; docker compose logs app; \
+	         docker compose down -v >/dev/null 2>&1; \
+	         git worktree remove "$$WORKTREE" --force 2>/dev/null; exit 1; }; \
+	  $(MAKE) bb-test; EXIT=$$?; \
+	  docker compose down -v >/dev/null 2>&1; \
+	  git worktree remove "$$WORKTREE" --force 2>/dev/null; \
+	  exit $$EXIT; \
+	fi
 
 review:
 	@echo "==> Running local PR review"
 	@./scripts/pr-review.sh
-
-package:
-	@echo "==> Packaging application"
-	@./scripts/package.sh
 
 # Activate hooks and ensure all hook scripts are executable
 hooks:

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 430" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-w" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .bg        { fill: #0d1117; }
+      .trigger   { fill: #1e293b; stroke: #475569; stroke-width: 1.5; }
+      .end-node  { fill: #1e293b; stroke: #475569; stroke-width: 1.5; }
+      .gate      { fill: #111827; stroke: #6b7280; stroke-width: 1.5; }
+      .pub       { fill: #071525; stroke: #0ea5e9; stroke-width: 1.5; }
+      .diamond   { fill: #1c1a08; stroke: #eab308; stroke-width: 1.5; }
+      .job-title { fill: #f1f5f9; font-size: 11px; font-weight: bold; }
+      .step-text { fill: #94a3b8; font-size: 9.5px; }
+      .step-num  { fill: #64748b; font-size: 9px; }
+      .cond      { fill: #64748b; font-size: 9px; font-style: italic; }
+      .trig-text { fill: #e2e8f0; font-size: 11px; font-weight: bold; }
+      .dec-text  { fill: #fde68a; font-size: 9.5px; }
+      .arrow     { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+      .arrow-w   { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#arr-w); }
+      .yes-lbl   { fill: #4ade80; font-size: 9px; font-weight: bold; }
+      .no-lbl    { fill: #f87171; font-size: 9px; font-weight: bold; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1100" height="430"/>
+
+  <text x="16" y="18" fill="#0ea5e9" font-size="10" font-weight="bold">publish.yml</text>
+
+  <!-- TRIGGER -->
+  <rect x="358" y="8" width="384" height="26" rx="13" class="trigger"/>
+  <text x="550" y="25" text-anchor="middle" class="trig-text">workflow_run · build pipeline · main</text>
+  <line x1="550" y1="34" x2="550" y2="48" class="arrow-w"/>
+
+  <!-- GATE-PUBLISH  (y=48..94) -->
+  <rect x="400" y="48" width="300" height="46" rx="6" class="gate"/>
+  <text x="420" y="64" class="job-title" fill="#d1d5db">gate-publish</text>
+  <line x1="416" y1="68" x2="694" y2="68" stroke="#6b7280" stroke-width="0.5" opacity="0.4"/>
+  <text x="414" y="83" class="step-text">1 · Count commit parents → is this a PR merge?</text>
+  <line x1="550" y1="94" x2="550" y2="108" class="arrow"/>
+
+  <!-- DECISION  top(550,108) right(640,136) bottom(550,164) left(460,136) -->
+  <polygon points="550,108 640,136 550,164 460,136" class="diamond"/>
+  <text x="550" y="131" text-anchor="middle" class="dec-text">PR merge</text>
+  <text x="550" y="144" text-anchor="middle" class="dec-text">commit?</text>
+  <!-- No -->
+  <line x1="640" y1="136" x2="702" y2="136" class="arrow"/>
+  <text x="645" y="131" class="no-lbl">No</text>
+  <rect x="704" y="124" width="56" height="24" rx="12" class="end-node"/>
+  <text x="732" y="140" text-anchor="middle" fill="#94a3b8" font-size="10">skip</text>
+  <!-- Yes -->
+  <line x1="550" y1="164" x2="550" y2="178" class="arrow"/>
+  <text x="555" y="175" class="yes-lbl">Yes</text>
+
+  <!-- PUBLISH  (y=178..376) -->
+  <rect x="10" y="178" width="1080" height="198" rx="6" class="pub"/>
+  <text x="30" y="194" class="job-title" fill="#7dd3fc">publish</text>
+  <text x="175" y="194" class="cond" fill="#0ea5e9">needs: gate-publish  ·  downloads artifacts from triggering build run</text>
+  <line x1="26" y1="198" x2="1084" y2="198" stroke="#0ea5e9" stroke-width="0.5" opacity="0.4"/>
+  <text x="24" y="213" class="step-text"><tspan class="step-num"> 1 · </tspan>Publish service JAR → GitHub Packages</text>
+  <text x="24" y="227" class="step-text"><tspan class="step-num"> 2 · </tspan>Publish client JAR → GitHub Packages  <tspan class="cond">(Gradle cache hit; no regeneration)</tspan></text>
+  <text x="24" y="241" class="step-text"><tspan class="step-num"> 3 · </tspan>Build app Docker image  <tspan class="cond">(load, no push yet)</tspan></text>
+  <text x="24" y="255" class="step-text"><tspan class="step-num"> 4 · </tspan>Build BB runner image  <tspan class="cond">(load)</tspan></text>
+  <text x="24" y="269" class="step-text"><tspan class="step-num"> 5 · </tspan>Scan image with Trivy  <tspan class="cond">(CRITICAL/HIGH CVEs · non-blocking)</tspan></text>
+  <text x="24" y="283" class="step-text"><tspan class="step-num"> 6 · </tspan>Push app image → GHCR  <tspan class="cond">(version · sha · latest)</tspan></text>
+  <text x="24" y="297" class="step-text"><tspan class="step-num"> 7 · </tspan>Push BB runner image → GHCR</text>
+  <text x="24" y="311" class="step-text"><tspan class="step-num"> 8 · </tspan>Download openapi-spec artifact  <tspan class="cond">(from triggering build run)</tspan></text>
+  <text x="24" y="325" class="step-text"><tspan class="step-num"> 9 · </tspan>Download sbom artifact  <tspan class="cond">(from triggering build run)</tspan></text>
+  <text x="24" y="339" class="step-text"><tspan class="step-num">10 · </tspan>Download coverage artifact  <tspan class="cond">(from triggering build run)</tspan></text>
+  <text x="24" y="353" class="step-text"><tspan class="step-num">11 · </tspan>Create GitHub release  <tspan class="cond">(OpenAPI · SBOM · coverage.xml)</tspan></text>
+
+  <line x1="550" y1="376" x2="550" y2="390" class="arrow"/>
+
+  <!-- END -->
+  <rect x="430" y="390" width="240" height="26" rx="13" class="end-node"/>
+  <text x="550" y="407" text-anchor="middle" fill="#94a3b8" font-size="11">artifacts published to registry</text>
+</svg>

@@ -1,0 +1,60 @@
+name: PR Automation
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  describe-pr:
+    runs-on: ubuntu-latest
+    # Only on first open — not on every subsequent push to the branch.
+    # Skips the bot to avoid rewriting a description the bot itself just set.
+    if: github.event.action == 'opened' && github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0  # full history needed for git diff origin/<base>...HEAD
+      - name: Load prompt
+        id: prompt
+        run: |
+          PROMPT=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/pr-description/pr-description.md)
+          echo "content<<EOF" >> $GITHUB_OUTPUT
+          echo "$PROMPT" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Generate PR description
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_args: '--allowedTools "Bash(git:*,gh:*)"'
+          prompt: ${{ steps.prompt.outputs.content }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+
+  pr-review:
+    runs-on: ubuntu-latest
+    # Exclude github-actions[bot] to prevent an infinite loop: the bot's own Spotless
+    # formatting commit would otherwise re-trigger another review.
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Load review prompt
+        id: prompt
+        run: |
+          PROMPT=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/pr-review/pr-review.md)
+          echo "content<<EOF" >> $GITHUB_OUTPUT
+          echo "$PROMPT" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Review PR with Claude
+        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_args: '--allowedTools "Read,Grep,Glob,Edit,Write,Bash(git:*)"'
+          prompt: ${{ steps.prompt.outputs.content }}
+

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-w" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .bg        { fill: #0d1117; }
+      .trigger   { fill: #1e293b; stroke: #475569; stroke-width: 1.5; }
+      .build     { fill: #0f1f35; stroke: #2563eb; stroke-width: 1.5; }
+      .bb        { fill: #0a1f14; stroke: #16a34a; stroke-width: 1.5; }
+      .mig       { fill: #1c1208; stroke: #d97706; stroke-width: 1.5; }
+      .pkg       { fill: #071825; stroke: #06b6d4; stroke-width: 1.5; }
+      .phase     { fill: #1e293b; stroke: #334155; stroke-width: 1; stroke-dasharray: 3 2; }
+      .job-title { fill: #f1f5f9; font-size: 11px; font-weight: bold; }
+      .step-text { fill: #94a3b8; font-size: 9.5px; }
+      .step-num  { fill: #64748b; font-size: 9px; }
+      .cond      { fill: #64748b; font-size: 9px; font-style: italic; }
+      .trig-text { fill: #e2e8f0; font-size: 11px; font-weight: bold; }
+      .phase-lbl { fill: #475569; font-size: 8px; font-weight: bold; letter-spacing: 0.05em; }
+      .arrow     { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arr); }
+      .arrow-w   { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#arr-w); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="800" height="640"/>
+
+  <text x="16" y="18" fill="#3b82f6" font-size="10" font-weight="bold">build.yml</text>
+
+  <!-- TRIGGER -->
+  <rect x="278" y="8" width="244" height="26" rx="13" class="trigger"/>
+  <text x="400" y="25" text-anchor="middle" class="trig-text">push · pull_request</text>
+  <line x1="400" y1="34" x2="400" y2="48" class="arrow-w"/>
+
+  <!-- BUILD  (y=48..202) -->
+  <rect x="10" y="48" width="780" height="154" rx="6" class="build"/>
+  <text x="30" y="64" class="job-title">build</text>
+  <line x1="26" y1="68" x2="784" y2="68" stroke="#2563eb" stroke-width="0.5" opacity="0.4"/>
+
+  <!-- lint phase bracket -->
+  <rect x="14" y="72" width="58" height="62" rx="3" class="phase"/>
+  <text x="43" y="80" text-anchor="middle" class="phase-lbl">lint</text>
+  <text x="77" y="83"  class="step-text"><tspan class="step-num">1 · </tspan>Secret scan (Gitleaks)</text>
+  <text x="77" y="97"  class="step-text"><tspan class="step-num">2 · </tspan>Apply formatting (Spotless → auto-commit)</text>
+  <text x="77" y="111" class="step-text"><tspan class="step-num">3 · </tspan>Static analysis (SpotBugs · Find-Sec-Bugs · PMD · ArchUnit)</text>
+  <text x="77" y="125" class="step-text"><tspan class="step-num">4 · </tspan>Kubernetes manifest lint (kube-linter)</text>
+
+  <!-- build phase bracket -->
+  <rect x="14" y="136" width="58" height="30" rx="3" class="phase"/>
+  <text x="43" y="144" text-anchor="middle" class="phase-lbl">build</text>
+  <text x="77" y="153" class="step-text"><tspan class="step-num">5 · </tspan>Test (Spock unit + integration + Testcontainers)</text>
+  <text x="77" y="167" class="step-text"><tspan class="step-num">6 · </tspan>Coverage gate (JaCoCo ≥ 80%)</text>
+
+  <text x="24" y="181" class="step-text"><tspan class="step-num">7 · </tspan>Tick PR checklist items  <tspan class="cond">[PR only]</tspan></text>
+  <text x="24" y="195" class="step-text"><tspan class="step-num">8 · </tspan>Assemble · upload analysis reports</text>
+
+  <line x1="400" y1="202" x2="400" y2="216" class="arrow"/>
+
+  <!-- BLACKBOX-TEST  (y=216..316) -->
+  <rect x="10" y="216" width="780" height="100" rx="6" class="bb"/>
+  <text x="30" y="232" class="job-title" fill="#86efac">blackbox-test</text>
+  <line x1="26" y1="236" x2="784" y2="236" stroke="#16a34a" stroke-width="0.5" opacity="0.4"/>
+  <text x="24" y="251" class="step-text"><tspan class="step-num">1 · </tspan>Assemble (JAR + Docker image)</text>
+  <text x="24" y="265" class="step-text"><tspan class="step-num">2 · </tspan>Start services (Docker Compose)</text>
+  <text x="24" y="279" class="step-text"><tspan class="step-num">3 · </tspan>Run black-box tests (JBehave)</text>
+  <text x="24" y="293" class="step-text"><tspan class="step-num">4 · </tspan>Tear down</text>
+  <text x="24" y="308" class="cond" fill="#16a34a">needs: build</text>
+
+  <line x1="400" y1="316" x2="400" y2="330" class="arrow"/>
+
+  <!-- MIGRATION-FORWARD-COMPAT  (y=330..462) -->
+  <rect x="10" y="330" width="780" height="132" rx="6" class="mig"/>
+  <text x="30" y="346" class="job-title" fill="#fcd34d">migration-forward-compat</text>
+  <text x="222" y="346" class="cond" fill="#d97706">skips when no new migrations are introduced</text>
+  <line x1="26" y1="350" x2="784" y2="350" stroke="#d97706" stroke-width="0.5" opacity="0.4"/>
+  <text x="24" y="365" class="step-text"><tspan class="step-num">1 · </tspan>Check for new migrations  <tspan class="cond">(always runs — skips steps 2–6 if none found)</tspan></text>
+  <text x="24" y="379" class="step-text"><tspan class="step-num">2 · </tspan>Overlay: main branch code + feature branch migrations</text>
+  <text x="24" y="393" class="step-text"><tspan class="step-num">3 · </tspan>Compile  <tspan class="cond">(assemble + docker build — no tests)</tspan></text>
+  <text x="24" y="407" class="step-text"><tspan class="step-num">4 · </tspan>Start services  <tspan class="cond">(Docker Compose)</tspan></text>
+  <text x="24" y="421" class="step-text"><tspan class="step-num">5 · </tspan>Run black-box tests  <tspan class="cond">(main branch code against new schema)</tspan></text>
+  <text x="24" y="435" class="step-text"><tspan class="step-num">6 · </tspan>Tear down  <tspan class="cond">(no artefacts left)</tspan></text>
+  <text x="24" y="452" class="cond" fill="#d97706">needs: blackbox-test</text>
+
+  <line x1="400" y1="462" x2="400" y2="476" class="arrow"/>
+
+  <!-- PACKAGE  (y=476..606) -->
+  <rect x="10" y="476" width="780" height="130" rx="6" class="pkg"/>
+  <text x="30" y="492" class="job-title" fill="#67e8f9">package</text>
+  <text x="135" y="492" class="cond" fill="#06b6d4">needs: blackbox-test · migration-forward-compat  —  all tasks runnable locally</text>
+  <line x1="26" y1="496" x2="784" y2="496" stroke="#06b6d4" stroke-width="0.5" opacity="0.4"/>
+  <text x="24" y="511" class="step-text"><tspan class="step-num">1 · </tspan>Generate OpenAPI spec  <tspan class="cond">(generateOpenApiDocs — boots app against H2)</tspan></text>
+  <text x="24" y="525" class="step-text"><tspan class="step-num">2 · </tspan>Generate client JAR  <tspan class="cond">(clientJar — openApiGenerate → compileClientJava → jar)</tspan></text>
+  <text x="24" y="539" class="step-text"><tspan class="step-num">3 · </tspan>Generate SBOM  <tspan class="cond">(cyclonedxBom — CycloneDX JSON + XML)</tspan></text>
+  <text x="24" y="553" class="step-text"><tspan class="step-num">4 · </tspan>Upload openapi-spec artifact</text>
+  <text x="24" y="567" class="step-text"><tspan class="step-num">5 · </tspan>Upload client-jar artifact</text>
+  <text x="24" y="581" class="step-text"><tspan class="step-num">6 · </tspan>Upload sbom artifact</text>
+
+  <text x="30" y="622" fill="#475569" font-size="9" font-style="italic">↓ on main: triggers publish.yml via workflow_run</text>
+</svg>
