@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all compile lint build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release
+.PHONY: all compile lint unit-test build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -143,21 +143,24 @@ pub-client: client-jar
 	 GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)} \
 	 $(GRADLEW) publishClientPublicationToGitHubPackagesRepository $(GRADLE_QUIET)
 
-# Compile main source set — shared prerequisite for lint and build.
+# Compile main source set — shared prerequisite for lint and unit-test.
 compile:
 	@echo "==> Compiling"
 	@$(GRADLEW) classes $(GRADLE_QUIET)
 
-# All static analysis: pre-compile checks (format, secrets, k8s) + bytecode analysis.
+# Static analysis: formatting, secret scan, k8s manifests, bytecode analysis.
 lint: compile
 	$(MAKE) format
 	$(MAKE) sec-scan
 	$(MAKE) k8slint
 	$(MAKE) static-analysis
 
-# Non-docker tests and coverage gate.
-build: compile
+# Unit tests and coverage gate.
+unit-test: compile
 	$(MAKE) coverage
+
+# Full local pipeline — runs everything through package; prerequisites handle the rest.
+build: package
 
 # Package distributable artefacts: OpenAPI spec, client JAR, SBOM.
 # artefacts/ contains everything needed for a release.
@@ -243,7 +246,7 @@ k8slint:
 
 # Black-box test cycle: standard bb tests + migration forward-compat (when new migrations exist).
 # Uses a git worktree for the compat overlay so the working tree is never modified.
-blackbox: lint build
+blackbox: lint unit-test
 	@echo "==> Tearing down any existing services"
 	docker compose down -v >/dev/null 2>&1; true
 	$(MAKE) assemble
