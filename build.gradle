@@ -19,7 +19,18 @@ plugins {
     id 'net.ltgt.errorprone' version '4.1.0'
     // Generates a CycloneDX SBOM (bom.json + bom.xml) listing all runtime dependencies.
     // Consumed by security tools, licence compliance scanners, and supply-chain auditors.
-    id 'org.cyclonedx.bom' version '1.10.0'
+    id 'org.cyclonedx.bom' version '3.6.1'
+}
+
+// CycloneDX 3.x auto-wires cyclonedxBom/cyclonedxDirectBom into assemble, so they run
+// during any task that depends on assemble — including make openapi (generateOpenApiDocs)
+// and make client-jar (clientJar). On a cold build they take 3-4 minutes of dependency
+// analysis, which causes the springdoc 30-second startup timeout to fail.
+// Restrict CycloneDX tasks to explicit invocation only. Run SBOM with: make sbom
+afterEvaluate {
+    tasks.matching { it.name.startsWith('cyclonedx') }.configureEach {
+        onlyIf { gradle.startParameter.taskNames.any { n -> n.startsWith('cyclonedx') } }
+    }
 }
 
 spotless {
@@ -72,6 +83,11 @@ tasks.withType(JavaCompile).configureEach {
         // Test code — warn only; keeps test compilation fast and noise-free
         if (name.contains('Test')) {
             allErrorsAsWarnings = true
+        }
+        // Generated client source — Error Prone can't be suppressed via @Generated here
+        // because the openapi-generator native template doesn't emit that annotation.
+        if (name == 'compileClientJava') {
+            enabled = false
         }
     }
 }
@@ -127,6 +143,10 @@ repositories {
 
 openApi {
     apiDocsUrl = "http://localhost:8080/v3/api-docs"
+    // Default is 30s. CycloneDX 3.x auto-wires into assemble, so on a fresh build
+    // after a clean it runs 3-4 minutes of dependency analysis before the app forks.
+    // Resources are tight (2 GB RAM, Docker resident); 90s ensures the app starts cleanly.
+    waitTimeInSeconds = 90
     outputFileName = "openapi.json"
     outputDir = file("${layout.buildDirectory.get()}/docs/openapi")
     // Boot the app against H2 in-memory DB so no Postgres is needed during doc generation.
