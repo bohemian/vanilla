@@ -267,6 +267,6 @@ jobs:
         with:
           name: sbom
           path: |
-            build/reports/bom.json
-            build/reports/bom.xml
+            build/reports/cyclonedx-direct/bom.json
+            build/reports/cyclonedx-direct/bom.xml
           retention-days: 90

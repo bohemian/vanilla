@@ -192,8 +192,8 @@ package: blackbox
 	@find build/libs -name 'vanilla-[0-9]*.jar' ! -name '*-plain.jar' -exec cp {} artefacts/ \;
 	@find build/libs -name 'vanilla-client-*.jar' -exec cp {} artefacts/ \;
 	@cp build/docs/openapi/openapi.json artefacts/
-	@cp build/reports/bom.json artefacts/sbom.json
-	@cp build/reports/bom.xml artefacts/sbom.xml
+	@cp build/reports/cyclonedx-direct/bom.json artefacts/sbom.json
+	@cp build/reports/cyclonedx-direct/bom.xml artefacts/sbom.xml
 	@cp build/reports/jacoco/test/jacocoTestReport.xml artefacts/coverage.xml
 	@echo "==> artefacts/ ready: $$(ls artefacts/ | tr '\n' ' ')"
 
