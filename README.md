@@ -55,7 +55,7 @@ API docs (Swagger UI) are available at `http://localhost:8080/swagger-ui/index.h
 
 ## CI/CD pipeline
 
-See [docs/pipeline.md](docs/pipeline.md) for a full end-to-end reference including recommended additions.
+See [doc/pipeline.md](doc/pipeline.md) for a full end-to-end reference including recommended additions.
 
 Every push and pull request runs the following steps in order:
 
