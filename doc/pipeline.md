@@ -24,22 +24,23 @@ Hooks are activated by `make hooks` (called automatically by `make setup`). Any 
 lint → unit-test → blackbox → package
 ```
 
-| Target                             | What it does                                                                                                                                             |
-|------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `make format`                      | Applies Google Java Format via Spotless (`./gradlew spotlessApply`)                                                                                      |
-| `make k8slint`                     | kube-linter on `k8s/` — checks security context, resource limits, NetworkPolicy; auto-downloads binary if absent                                         |
-| `make static-analysis`             | SpotBugs + Find-Sec-Bugs + PMD + ArchUnit on compiled bytecode                                                                                           |
-| `make test`                        | Full Spock test suite (unit + Testcontainers/Postgres integration tests)                                                                                 |
-| `make coverage`                    | JaCoCo line coverage gate — build fails below 80%                                                                                                        |
-| `make assemble`                    | Assembles the service bootJar                                                                                                                            |
-| `make blackbox` (via `make build`) | Docker build → Compose up → JBehave black-box stories → migration forward-compat check → Compose down                                                    |
-| `make openapi`                     | Boots the app against H2, captures `/v3/api-docs` → `build/docs/openapi/openapi.json`                                                                    |
-| `make client-jar`                  | Generates a typed Java client from `openapi.json`, compiles and jars it                                                                                  |
-| `make sbom`                        | CycloneDX SBOM (`build/reports/cyclonedx-direct/bom.json` + `.xml`)                                                                                      |
-| `make build`                       | Runs the full chain above and stages all artifacts into `artefacts/`                                                                                     |
-| `make audit`                       | OWASP NVD dependency vulnerability scan — slow on first run (downloads NVD data)                                                                         |
-| `make mutate`                      | PIT mutation testing — slow                                                                                                                              |
-| `make release`                     | Interactive semver bump: Claude Haiku analyses commits since the last tag, recommends a bump, user confirms, `build.gradle` updated, commit + tag pushed |
+| Target                             | What it does                                                                                                                                                              |
+|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `make format`                      | Applies Google Java Format via Spotless (`./gradlew spotlessApply`)                                                                                                       |
+| `make k8slint`                     | kube-linter on `k8s/` — checks security context, resource limits, NetworkPolicy; auto-downloads binary if absent                                                          |
+| `make static-analysis`             | SpotBugs + Find-Sec-Bugs + PMD + ArchUnit on compiled bytecode                                                                                                            |
+| `make test`                        | Full Spock test suite (unit + Testcontainers/Postgres integration tests)                                                                                                  |
+| `make coverage`                    | JaCoCo line coverage gate — build fails below 80%                                                                                                                         |
+| `make assemble`                    | Assembles the service bootJar                                                                                                                                             |
+| `make blackbox` (via `make build`) | Docker build → Compose up → JBehave black-box stories → migration forward-compat check → Compose down                                                                     |
+| `make openapi`                     | Boots the app against H2, captures `/v3/api-docs` → `build/docs/openapi/openapi.json`                                                                                     |
+| `make client-jar`                  | Generates a typed Java client from `openapi.json`, compiles and jars it                                                                                                   |
+| `make sbom`                        | CycloneDX SBOM (`build/reports/cyclonedx-direct/bom.json` + `.xml`)                                                                                                       |
+| `make build`                       | Runs the full chain above and stages all artifacts into `artefacts/`                                                                                                      |
+| `make audit`                       | OWASP NVD dependency vulnerability scan — slow on first run (downloads NVD data)                                                                                          |
+| `make mutate`                      | PIT mutation testing — slow                                                                                                                                               |
+| `make changelog`                   | Regenerate `CHANGELOG.md` from all Conventional Commit tags using git-cliff (auto-downloaded if absent); called automatically by `make release`                           |
+| `make release`                     | Interactive semver bump: Claude Haiku analyses commits since the last tag, recommends a bump, user confirms, `build.gradle` + `CHANGELOG.md` updated, commit + tag pushed |
 
 ### CI — pull request (`build.yml` + `pr.yml`)
 
@@ -116,9 +117,9 @@ Triggered by a `v*` tag (pushed by `make release`).
 
 ## Recommended additions
 
-### 1. Changelog generation
+### ~~1. Changelog generation~~ ✓ done
 
-No changelog is produced. The GitHub release notes are auto-generated from PR titles, which may not be meaningful to consumers of the client JAR. A `CHANGELOG.md` driven from Conventional Commits (e.g. `git-cliff`) could be generated in `scripts/release.sh` after the version bump and committed alongside the `build.gradle` change.
+`make changelog` generates `CHANGELOG.md` using git-cliff, grouped by Conventional Commit type. `make release` calls it automatically before the release commit so every version tag includes an up-to-date changelog.
 
 ### 2. Contract tests
 

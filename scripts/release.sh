@@ -163,8 +163,17 @@ echo "Releasing $TAG..."
 sed -i '' "s/^version = .*/version = '$NEW_VERSION'/" build.gradle
 echo "  • build.gradle → version = '$NEW_VERSION'"
 
+# ── generate changelog ────────────────────────────────────────────────────────
+if command -v git-cliff >/dev/null 2>&1; then
+  git cliff --tag "$TAG" -o CHANGELOG.md
+  echo "  • CHANGELOG.md updated"
+else
+  echo "  ⚠️  git-cliff not found — skipping CHANGELOG.md (run 'make changelog' to install)"
+fi
+
 # ── commit, tag, push ────────────────────────────────────────────────────────
 git add build.gradle
+[ -f CHANGELOG.md ] && git add CHANGELOG.md
 SKIP_BUG_SCAN=1 git commit -m "chore(release): $TAG"
 git tag "$TAG"
 git push origin HEAD

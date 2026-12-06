@@ -32,6 +32,7 @@ Installs Docker, Java 21 (Temurin), `gh` CLI, and `jq` via Homebrew; writes `JAV
 | `make build`         | Format and build                                                |
 | `make format`        | Apply Spotless formatting                                       |
 | `make hooks`         | (Re-)activate git hooks                                         |
+| `make changelog`     | Regenerate `CHANGELOG.md` from all Conventional Commit tags     |
 | `make audit`         | OWASP dependency vulnerability scan (slow — downloads NVD data) |
 | `make mutate`        | PIT mutation testing (slow)                                     |
 | `make clean`         | Clean build outputs                                             |

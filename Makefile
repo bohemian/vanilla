@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all compile lint unit-test build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release
+.PHONY: all compile lint unit-test build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -43,6 +43,7 @@ setup:
 	  fi; \
 	}
 	$(call ensure-brew,jq,jq)
+	# git-cliff: auto-downloaded on demand by make changelog (works on all macOS versions)
 	# kube-linter: auto-downloaded on demand by make k8slint (works on all macOS versions)
 	@echo "==> Configuring JAVA_HOME"
 	@if ! grep -q 'JAVA_HOME' ~/.zprofile 2>/dev/null; then \
@@ -96,6 +97,22 @@ branch:
 release:
 	@echo "==> Analysing commits since last tag"
 	@bash scripts/release.sh
+
+# Generate or update CHANGELOG.md from all Conventional Commit tags using git-cliff.
+# git-cliff is auto-downloaded (binary from GitHub releases) if not present.
+# Called automatically by make release before the release commit.
+GIT_CLIFF_VERSION = 2.7.0
+changelog:
+	@echo "==> Generating CHANGELOG.md"
+	@if ! command -v git-cliff >/dev/null 2>&1; then \
+	  echo "    Downloading git-cliff v$(GIT_CLIFF_VERSION)..."; \
+	  ARCH=$$(uname -m); \
+	  [ "$$ARCH" = "arm64" ] && ARCH="aarch64" || ARCH="x86_64"; \
+	  curl -sL "https://github.com/orhun/git-cliff/releases/download/v$(GIT_CLIFF_VERSION)/git-cliff-$(GIT_CLIFF_VERSION)-$$ARCH-apple-darwin.tar.gz" \
+	    | tar -xz -C /usr/local/bin/ --strip-components=1 "git-cliff-$(GIT_CLIFF_VERSION)/git-cliff"; \
+	fi
+	@git cliff -o CHANGELOG.md
+	@echo "    CHANGELOG.md updated"
 
 all: build
 
