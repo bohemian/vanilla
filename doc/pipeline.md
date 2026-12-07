@@ -125,9 +125,9 @@ Triggered by a `v*` tag (pushed by `make release`).
 
 The PR checklist has a "Contract tests" row but there is no contract test CI step. Spring Cloud Contract stubs exist in the project; the job was removed due to a SCC 4.x / Spring Framework 7 incompatibility. Once that is resolved, a `contract-test` job between `build` and `blackbox-test` would catch API breaking changes automatically.
 
-### 3. Trivy as a build gate
+### ~~3. Trivy as a build gate~~ ✓ done
 
-The Trivy scan in `publish.yml` runs with `exit-code: 0` — it annotates but never blocks publish. Making it blocking for CRITICAL CVEs (keeping HIGH as advisory) would prevent publishing images with known critical vulnerabilities. A `.trivyignore` file handles accepted false positives.
+CRITICAL CVEs block the publish and release pipelines; HIGH CVEs emit a warning annotation only. `.trivyignore` holds accepted false positives. Both `publish.yml` and `release.yml` use the same pattern: one Trivy scan to JSON, then a "Gate on CRITICAL CVEs" step that parses the results and fails the job if any are found.
 
 ### 4. Dependabot / Renovate for dependency updates
 

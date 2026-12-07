@@ -1,0 +1,8 @@
+# Trivy CVE suppression file.
+# CRITICAL CVEs block the publish pipeline. Add accepted false positives or
+# acknowledged risks here so the gate does not permanently block the build.
+#
+# Format — one CVE ID per line, with a mandatory comment explaining the decision:
+#
+#   CVE-2023-12345  # only exploitable via feature we don't use; no fix available
+#
