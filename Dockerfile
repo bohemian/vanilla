@@ -4,16 +4,15 @@
 # In CI the JAR is pre-built and copied from build/libs/.
 # For local use: ./gradlew bootJar && docker build .
 
-FROM eclipse-temurin:25-jre AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 
 WORKDIR /app
 
 # curl is required for the compose healthcheck; not present in the base JRE image
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache curl
 
 # Run as non-root
-RUN groupadd -r app && useradd -r -g app app
+RUN addgroup -S app && adduser -S -G app app
 
 COPY build/libs/*.jar app.jar
 RUN chown app:app app.jar

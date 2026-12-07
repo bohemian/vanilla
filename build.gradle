@@ -217,6 +217,16 @@ openApiGenerate {
 tasks.named('openApiGenerate').configure { dependsOn 'generateOpenApiDocs' }
 compileClientJava.dependsOn 'openApiGenerate'
 
+bootJar {
+    manifest {
+        attributes(
+            "Implementation-Title":   "vanilla",
+            "Implementation-Version": project.version,
+            "Implementation-Vendor":  "bohemian"
+        )
+    }
+}
+
 jar {
     manifest {
         attributes "Main-Class": "vanilla.Application"

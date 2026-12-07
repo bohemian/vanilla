@@ -134,7 +134,9 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: docker compose down
+        run: |
+          docker compose down
+          docker system prune -af --volumes
 
   migration-forward-compat:
     # Verifies that the current production binary (main branch) survives a rolling update:
@@ -211,7 +213,9 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: docker compose down -v
+        run: |
+          docker compose down -v
+          docker system prune -af --volumes
 
   # Runs only after blackbox-test AND migration-forward-compat both pass.
   # Produces every distributable artifact from a proven release candidate.

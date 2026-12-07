@@ -110,6 +110,20 @@ jobs:
             ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
             ghcr.io/bohemian/vanilla-bb:latest
 
+      # Cache the Trivy vulnerability DB (refreshed once per day) to avoid a ~150 MB
+      # download on every run. The cache key rotates daily so the DB stays current.
+      - name: Set date for Trivy cache key
+        id: date
+        run: echo "date=$(date +%Y-%m-%d)" >> $GITHUB_OUTPUT
+
+      - name: Cache Trivy DB
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ runner.os }}-${{ steps.date.outputs.date }}
+          restore-keys: |
+            trivy-db-${{ runner.os }}-
+
       # CRITICAL CVEs block the publish; HIGH CVEs emit a warning annotation only.
       # Add accepted false positives to .trivyignore to suppress specific findings.
       - name: Scan image with Trivy
@@ -121,6 +135,8 @@ jobs:
           exit-code: '0'          # gate logic handled below
           severity: CRITICAL,HIGH
           ignorefile: .trivyignore
+          scanners: vuln
+          cache-dir: ~/.cache/trivy
 
       - name: Gate on CRITICAL CVEs
         run: |
