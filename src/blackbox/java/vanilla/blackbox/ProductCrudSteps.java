@@ -31,7 +31,7 @@ public class ProductCrudSteps {
   public void cleanup() throws Exception {
     for (String code : createdCodes) {
       HTTP.send(
-          HttpRequest.newBuilder().DELETE().uri(URI.create(BASE_URL + "/products/" + code)).build(),
+          HttpRequest.newBuilder().DELETE().uri(URI.create(BASE_URL + "/v1/products/" + code)).build(),
           HttpResponse.BodyHandlers.ofString());
     }
     createdCodes.clear();
@@ -40,7 +40,7 @@ public class ProductCrudSteps {
   @Given("no product with code $code exists")
   public void noProductExists(String code) throws Exception {
     HTTP.send(
-        HttpRequest.newBuilder().DELETE().uri(URI.create(BASE_URL + "/products/" + code)).build(),
+        HttpRequest.newBuilder().DELETE().uri(URI.create(BASE_URL + "/v1/products/" + code)).build(),
         HttpResponse.BodyHandlers.ofString());
   }
 
@@ -52,7 +52,7 @@ public class ProductCrudSteps {
         HTTP.send(
             HttpRequest.newBuilder()
                 .POST(HttpRequest.BodyPublishers.ofString(body))
-                .uri(URI.create(BASE_URL + "/products"))
+                .uri(URI.create(BASE_URL + "/v1/products"))
                 .header("Content-Type", "application/json")
                 .build(),
             HttpResponse.BodyHandlers.ofString());
@@ -70,7 +70,7 @@ public class ProductCrudSteps {
         HTTP.send(
             HttpRequest.newBuilder()
                 .POST(HttpRequest.BodyPublishers.ofString(body))
-                .uri(URI.create(BASE_URL + "/products"))
+                .uri(URI.create(BASE_URL + "/v1/products"))
                 .header("Content-Type", "application/json")
                 .build(),
             HttpResponse.BodyHandlers.ofString());
@@ -87,7 +87,7 @@ public class ProductCrudSteps {
         HTTP.send(
             HttpRequest.newBuilder()
                 .PUT(HttpRequest.BodyPublishers.ofString(body))
-                .uri(URI.create(BASE_URL + "/products/" + code))
+                .uri(URI.create(BASE_URL + "/v1/products/" + code))
                 .header("Content-Type", "application/json")
                 .build(),
             HttpResponse.BodyHandlers.ofString());
@@ -99,7 +99,7 @@ public class ProductCrudSteps {
         HTTP.send(
             HttpRequest.newBuilder()
                 .DELETE()
-                .uri(URI.create(BASE_URL + "/products/" + code))
+                .uri(URI.create(BASE_URL + "/v1/products/" + code))
                 .build(),
             HttpResponse.BodyHandlers.ofString());
     createdCodes.remove(code);

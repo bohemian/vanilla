@@ -27,7 +27,7 @@ class QuoteControllerSpec extends AbstractIntegrationSpec {
 
     def "POST /quote returns total cents for known product"() {
         when:
-        def response = post("/quote", '{"productCodeQuantities":{"W1":2}}')
+        def response = post("/v1/quote", '{"productCodeQuantities":{"W1":2}}')
         def body = new JsonSlurper().parseText(response.body())
 
         then:
@@ -37,7 +37,7 @@ class QuoteControllerSpec extends AbstractIntegrationSpec {
 
     def "POST /quote returns 400 for unknown product codes"() {
         when:
-        def response = post("/quote", '{"productCodeQuantities":{"UNKNOWN":1}}')
+        def response = post("/v1/quote", '{"productCodeQuantities":{"UNKNOWN":1}}')
 
         then:
         response.statusCode() == 400
@@ -48,8 +48,8 @@ class QuoteControllerSpec extends AbstractIntegrationSpec {
         def key = UUID.randomUUID().toString()
 
         when:
-        def first  = post("/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
-        def second = post("/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
+        def first  = post("/v1/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
+        def second = post("/v1/quote", '{"productCodeQuantities":{"W1":1}}', ["Idempotency-Key": key])
 
         then:
         first.statusCode() == 200

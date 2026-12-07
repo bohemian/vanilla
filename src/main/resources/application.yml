@@ -41,6 +41,9 @@ server:
 spring:
   application:
     name: vanilla  # included in every structured log line as the "service" / "app" field
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false  # adding fields to inbound payloads is non-breaking
   lifecycle:
     timeout-per-shutdown-phase: 30s
   datasource:

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vanilla.dto.ProductPrice;
@@ -25,6 +26,7 @@ import vanilla.service.ProductService;
 
 @Validated
 @RestController
+@RequestMapping("/v1")
 public class ProductController {
 
   private final ProductService productService;
@@ -70,7 +72,7 @@ public class ProductController {
     }
     Product created =
         productService.createProduct(request.code(), request.name(), request.priceCents());
-    URI location = URI.create("/products/" + created.getCode());
+    URI location = URI.create("/v1/products/" + created.getCode());
     ResponseEntity<Product> response = ResponseEntity.created(location).body(created);
     if (idempotencyKey != null) {
       idempotencyStore.put("products:" + idempotencyKey, response);

@@ -16,7 +16,7 @@ class InMemoryIdempotencyStoreSpec extends Specification {
     def "put then get returns the stored response"() {
         given:
         def product = new Product(code: 'W1', name: 'Widget', priceCents: 500)
-        def response = ResponseEntity.created(URI.create("/products/W1")).body(product)
+        def response = ResponseEntity.created(URI.create("/v1/products/W1")).body(product)
 
         when:
         store.put("products:key-abc", response)
@@ -26,7 +26,7 @@ class InMemoryIdempotencyStoreSpec extends Specification {
         cached.isPresent()
         cached.get().statusCode.value() == 201
         cached.get().body.code == 'W1'
-        cached.get().headers.getFirst("Location") == "/products/W1"
+        cached.get().headers.getFirst("Location") == "/v1/products/W1"
     }
 
     def "first put wins — subsequent puts for the same key are silently discarded"() {

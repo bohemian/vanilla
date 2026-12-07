@@ -25,7 +25,7 @@ class ProductControllerUnitSpec extends Specification {
 
         then:
         response.statusCode.value() == 201
-        response.headers.getFirst('Location') == '/products/NEW'
+        response.headers.getFirst('Location') == '/v1/products/NEW'
         response.body.code == 'NEW'
         response.body.priceCents == 500
     }

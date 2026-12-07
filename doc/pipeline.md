@@ -121,9 +121,9 @@ Triggered by a `v*` tag (pushed by `make release`).
 
 `make changelog` generates `CHANGELOG.md` using git-cliff, grouped by Conventional Commit type. `make release` calls it automatically before the release commit so every version tag includes an up-to-date changelog.
 
-### 2. Contract tests
+### ~~2. Contract tests~~ superseded
 
-The PR checklist has a "Contract tests" row but there is no contract test CI step. Spring Cloud Contract stubs exist in the project; the job was removed due to a SCC 4.x / Spring Framework 7 incompatibility. Once that is resolved, a `contract-test` job between `build` and `blackbox-test` would catch API breaking changes automatically.
+Covered by the API versioning policy and the `api-breaking-change-detector` PR review agent (see `pr-review` job). All endpoints are versioned under `/v1/`; breaking changes must either be made non-breaking or introduced under a new `/v2/` path. Adding fields to inbound payloads is explicitly non-breaking (`fail-on-unknown-properties: false`). Black-box tests assert all response fields, closing the remaining gap.
 
 ### ~~3. Trivy as a build gate~~ ✓ done
 

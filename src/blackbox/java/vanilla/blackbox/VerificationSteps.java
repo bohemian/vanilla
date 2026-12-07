@@ -41,7 +41,7 @@ public class VerificationSteps {
   public void fetchProduct(String code) throws Exception {
     lastResponse =
         HTTP.send(
-            HttpRequest.newBuilder().GET().uri(URI.create(BASE_URL + "/products/" + code)).build(),
+            HttpRequest.newBuilder().GET().uri(URI.create(BASE_URL + "/v1/products/" + code)).build(),
             HttpResponse.BodyHandlers.ofString());
   }
 

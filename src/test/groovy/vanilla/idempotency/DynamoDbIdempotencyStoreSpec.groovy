@@ -32,7 +32,7 @@ class DynamoDbIdempotencyStoreSpec extends Specification {
                 "idempotency_key": AttributeValue.fromS("products:key-abc"),
                 "status_code"    : AttributeValue.fromN("201"),
                 "body"           : AttributeValue.fromS('{"id":1,"code":"W1","name":"Widget","priceCents":500}'),
-                "headers"        : AttributeValue.fromS('{"Location":"/products/W1"}')
+                "headers"        : AttributeValue.fromS('{"Location":"/v1/products/W1"}')
             ])
             .build()
 
@@ -44,13 +44,13 @@ class DynamoDbIdempotencyStoreSpec extends Specification {
         result.get().statusCode.value() == 201
         result.get().body.code == 'W1'
         result.get().body.priceCents == 500
-        result.get().headers.getFirst("Location") == "/products/W1"
+        result.get().headers.getFirst("Location") == "/v1/products/W1"
     }
 
     def "put serialises the response and writes to DynamoDB with attribute_not_exists condition"() {
         given:
         def product = new Product(code: 'W1', name: 'Widget', priceCents: 500)
-        def response = ResponseEntity.created(URI.create("/products/W1")).body(product)
+        def response = ResponseEntity.created(URI.create("/v1/products/W1")).body(product)
         PutItemRequest captured
 
         when:
@@ -66,7 +66,7 @@ class DynamoDbIdempotencyStoreSpec extends Specification {
         captured.item().get("idempotency_key").s() == "products:key-abc"
         captured.item().get("status_code").n() == "201"
         captured.item().get("body").s().contains('"code":"W1"')
-        captured.item().get("headers").s().contains("/products/W1")
+        captured.item().get("headers").s().contains("/v1/products/W1")
         captured.item().get("ttl") != null
     }
 
