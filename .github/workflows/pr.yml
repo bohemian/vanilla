@@ -7,6 +7,11 @@ permissions:
   contents: read
   pull-requests: write
 
+# Cancel any in-progress run on the same PR when a new push arrives.
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   describe-pr:
     runs-on: ubuntu-latest
@@ -35,6 +40,78 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_HEAD_REF: ${{ github.head_ref }}
           GITHUB_BASE_REF: ${{ github.base_ref }}
+
+  openapi-diff:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up Java 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+
+      - name: Grant execute permission
+        run: chmod +x gradlew
+
+      - name: Generate PR branch OpenAPI spec
+        run: ./gradlew generateOpenApiDocs
+
+      - name: Fetch base spec from latest main build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "No successful main build found — skipping diff"
+            echo "skip=true" >> $GITHUB_ENV
+          else
+            gh run download "$RUN_ID" -n openapi-spec -D /tmp/base-openapi/ 2>/dev/null \
+              || { echo "skip=true" >> $GITHUB_ENV; echo "Artifact not found — skipping diff"; }
+          fi
+
+      - name: Install oasdiff
+        if: env.skip != 'true'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/tufin/oasdiff/main/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: Diff OpenAPI specs
+        if: env.skip != 'true'
+        id: diff
+        run: |
+          oasdiff breaking \
+            /tmp/base-openapi/openapi.json \
+            build/docs/openapi/openapi.json \
+            --format markdown > /tmp/breaking.md 2>/dev/null || true
+          if [ -s /tmp/breaking.md ]; then
+            echo "has_breaking=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_breaking=false" >> $GITHUB_OUTPUT
+            echo "✅ No OpenAPI breaking changes detected."
+          fi
+
+      - name: Comment breaking changes on PR
+        if: env.skip != 'true' && steps.diff.outputs.has_breaking == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --body "$(cat <<'BODY'
+          ## ⚠️ OpenAPI breaking changes detected
+
+          The following breaking changes were found by [oasdiff](https://github.com/tufin/oasdiff) comparing this branch against \`main\`:
+
+          $(cat /tmp/breaking.md)
+
+          Either make the change non-breaking, or introduce it under a new \`/v2/\` path and keep the \`/v1/\` endpoint intact.
+          BODY
+          )"
 
   pr-review:
     runs-on: ubuntu-latest

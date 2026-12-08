@@ -9,8 +9,10 @@ on:
     branches: [main]
 
 permissions:
-  contents: write  # GitHub releases
-  packages: write  # GitHub Packages + GHCR
+  contents: write      # GitHub releases
+  packages: write      # GitHub Packages + GHCR
+  id-token: write      # OIDC token for Sigstore provenance attestation
+  attestations: write  # write build provenance attestations
 
 jobs:
   # Determines whether the push to main was a PR merge (2-parent merge commit)
@@ -158,10 +160,24 @@ jobs:
           echo "Scan clean (0 CRITICAL, $HIGH HIGH)."
 
       - name: Push app image
+        id: push-app
         run: |
           docker push ghcr.io/bohemian/vanilla:${{ steps.meta.outputs.version }}
           docker push ghcr.io/bohemian/vanilla:sha-${{ steps.meta.outputs.sha }}
           docker push ghcr.io/bohemian/vanilla:latest
+          # Capture digest for provenance attestation
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' \
+            ghcr.io/bohemian/vanilla:latest | cut -d@ -f2)
+          echo "digest=$DIGEST" >> $GITHUB_OUTPUT
+
+      # Generates a signed SLSA provenance attestation linking the image to the
+      # exact source commit and workflow run. Verifiable with:
+      #   gh attestation verify oci://ghcr.io/bohemian/vanilla:latest --repo bohemian/vanilla
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/bohemian/vanilla
+          subject-digest: ${{ steps.push-app.outputs.digest }}
 
       - name: Push BB runner image
         run: |

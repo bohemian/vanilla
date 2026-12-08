@@ -8,6 +8,12 @@ permissions:
   contents: write    # Spotless formatting commit
   pull-requests: write  # PR checklist tick
 
+# Cancel any in-progress run on the same branch when a new push arrives.
+# Avoids wasting runner minutes on superseded commits during rapid iteration.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
