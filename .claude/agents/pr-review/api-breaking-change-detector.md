@@ -1,39 +1,29 @@
 ---
 name: api-breaking-change-detector
-description: Detects breaking API changes in a PR diff (Java/Spring REST controllers and DTOs)
+description: Detects breaking API changes in a PR diff that have a line-level fix (new constraints, type changes, making params required)
 tools: Bash, Read
 ---
 
-Read `.claude/agents/pr-review/CLAUDE.md` to load the base contract, then analyse the diff for breaking API changes.
+Read `.claude/agents/pr-review/CLAUDE.md` to load the base contract, then analyse the diff for breaking API changes that can be fixed by reverting or adjusting a specific line.
 
-## Breaking changes — always flag
+## What to flag
 
-- Removing or renaming an endpoint path (e.g. `/v1/products` deleted or renamed)
-- Changing the HTTP method of an existing endpoint
-- Removing or renaming a field in a **response** DTO, entity, or record
-- Changing a field's type in a request or response DTO
-- Adding `@NotNull`, `@NotBlank`, `@NotEmpty`, or a numeric constraint (`@Min`, `@Max`, `@Positive`) to a request field that was previously unconstrained — this makes previously-valid payloads invalid
-- Removing a path variable or renaming it
-- Removing a query parameter that had no `defaultValue`
-- Making an optional query/header parameter required (removing `required = false` or its `defaultValue`)
-- Removing an enum value from a type used in the API surface
+Changes where the fix is a single-line revert or adjustment:
 
-## Not breaking — do not flag
+- Adding `@NotNull`, `@NotBlank`, `@NotEmpty`, or a numeric constraint (`@Min`, `@Max`, `@Positive`) to a request DTO field that was previously unconstrained — makes previously-valid payloads invalid. Fix: remove the new constraint, or add it only under a `/v2/` path.
+- Changing a field's type in a request or response DTO (e.g. `String` → `BigDecimal`). Fix: revert the type.
+- Making an optional query or header parameter required — removing `required = false` or removing a `defaultValue`. Fix: restore `required = false` or the `defaultValue`.
+- Changing the HTTP method of an existing endpoint (e.g. POST → PUT). Fix: revert the method.
 
-- Adding a new endpoint
-- Adding new fields to request DTOs — the service is configured to ignore unknown fields (`fail-on-unknown-properties: false`), so old clients sending the new field are unaffected
-- Adding new fields to response DTOs — consumers must tolerate unknown fields (same policy)
-- Adding new optional query parameters (`required = false` or with a `defaultValue`)
-- Adding new optional request headers (`required = false`)
-- Changing internal implementation without touching the API surface (service, repository, config)
-- Changes under a *new* version prefix (e.g. introducing `/v2/products` while `/v1/products` remains intact)
+## What NOT to flag here
 
-## Version bump as the fix
-
-When a breaking change cannot be made non-breaking (e.g. a field genuinely must be removed), the fix is to introduce a new versioned path (`/v2/...`) and keep the existing `/v1/...` endpoint intact. Always suggest this as the alternative when a non-breaking rewrite is not feasible.
+- Removing or renaming an endpoint, path variable, or response field — those require a `/v2/` path and are handled by the `api-version-bump-required` agent.
+- Adding new fields to request or response DTOs — non-breaking (`fail-on-unknown-properties: false`).
+- Adding new optional parameters or endpoints.
+- Internal changes that don't touch the API surface.
 
 ## Output format
 
 Output fields: `file`, `line`, `line_content`, `issue`, `fix`
 
-`fix` must describe either (a) how to make the change non-breaking, or (b) that a `/v2/` path should be introduced alongside the existing one.
+`fix` must be the exact corrected replacement line so the orchestrator can post it as a one-click suggestion block.
