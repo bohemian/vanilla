@@ -6,15 +6,24 @@ End-to-end reference: everything that happens from writing code to publishing ar
 
 ### Local — git hooks
 
-| Hook            | Trigger            | What it does                                                                                                                                                                                                                                     |
-|-----------------|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `post-checkout` | Branch switch      | Warns if the branch name doesn't follow Conventional Branch format (`<type>/<slug>`); never blocks                                                                                                                                               |
-| `pre-commit`    | `git commit`       | Spotless formatting check (`./gradlew spotlessCheck`); Gitleaks secret scan on staged files if installed                                                                                                                                         |
-| `commit-msg`    | `git commit`       | Enforces Conventional Commit format: `<type>(<scope>): <description>` — valid types: `feat fix chore docs style refactor test perf ci build revert`                                                                                              |
-| `post-commit`   | After every commit | Claude Haiku scans the Java/Groovy diff for bugs; in `CLAUDE_SESSION=1` mode (used by Claude Code) prints findings as JSON for the caller to review and optionally fold into an amend; in an interactive terminal prompts the developer directly |
-| `pre-push`      | `git push`         | Runs the full Spock test suite (`./gradlew test`); skipped automatically in CI (`CI=true`)                                                                                                                                                       |
+| Hook            | Trigger            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+|-----------------|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `post-checkout` | Branch switch      | Warns if the branch name doesn't follow Conventional Branch format (`<type>/<slug>`); never blocks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `pre-commit`    | `git commit`       | Spotless formatting check (`./gradlew spotlessCheck`); Gitleaks secret scan on staged files if installed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `commit-msg`    | `git commit`       | Enforces Conventional Commit format: `<type>(<scope>): <description>` — valid types: `feat fix chore docs style refactor test perf ci build revert`                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `post-commit`   | After every commit | Two Haiku scans run in parallel: (1) **bug scan** — finds bugs in Java/Groovy diff; (2) **API breaking-change scan** — detects removed endpoints, removed response fields, renamed paths, removed enum values. In interactive terminal mode: bug scan prompts for fixes then amends; API scan asks whether to scaffold `/v2/` endpoint + tests and whether to `@Deprecated` `/v1/` with a 6-month sunset (reflected in the OpenAPI spec). In `CLAUDE_SESSION=1` mode both emit raw JSON between `BUG_FINDINGS_JSON_BEGIN/END` and `API_BREAK_JSON_BEGIN/END` markers for the session to handle. |
+| `pre-push`      | `git push`         | Runs the full Spock test suite (`./gradlew test`); skipped automatically in CI (`CI=true`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Hooks are activated by `make hooks` (called automatically by `make setup`). Any hook can be bypassed with `--no-verify`.
+
+### API versioning policy
+
+All endpoints are versioned under a path prefix (`/v1/`, `/v2/`, …). The post-commit hook and the `api-breaking-change-detector` / `api-version-bump-required` PR review agents enforce this:
+
+- **Adding** fields to inbound or outbound payloads is non-breaking — `spring.jackson.deserialization.fail-on-unknown-properties=false` is set globally.
+- **Fixable** breaking changes (new required constraints, type changes, making params required) are flagged with a one-click suggestion block by `api-breaking-change-detector`.
+- **Structural** breaking changes (removed endpoints, removed response fields, renamed paths) are flagged by `api-version-bump-required` with a plain comment requiring a `/v2/` path introduction.
+- `/v1/` endpoints that are superseded by `/v2/` are marked `@Deprecated` + `@Operation(deprecated=true, description="...Scheduled for removal: YYYY-MM-DD.")`. Springdoc propagates `"deprecated": true` into the OpenAPI spec automatically.
 
 ### Local — make targets
 
@@ -48,10 +57,10 @@ Two workflows run in parallel on every PR push.
 
 #### `pr.yml`
 
-| Job           | Trigger                           | What it does                                                                                                                                                                                                          |
-|---------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `describe-pr` | PR opened (not subsequent pushes) | Claude generates a What / Why / How / Test plan and writes it into the PR description                                                                                                                                 |
-| `pr-review`   | Every PR push                     | Claude orchestrates four sub-agents in parallel — spelling checker, bug detector, Java/Spring best-practices, security reviewer — and posts each finding as an inline diff comment with one-click `suggestion` blocks |
+| Job           | Trigger                           | What it does                                                                                                                                                                                                                                                                                                                                                                                  |
+|---------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `describe-pr` | PR opened (not subsequent pushes) | Claude generates a What / Why / How / Test plan and writes it into the PR description                                                                                                                                                                                                                                                                                                         |
+| `pr-review`   | Every PR push                     | Claude orchestrates six sub-agents in parallel: **spelling-checker**, **introduced-bug-detector**, **java-best-practices**, **security-reviewer**, **api-breaking-change-detector** (fixable breaking changes → one-click suggestion blocks), **api-version-bump-required** (structural removals/renames → plain comment requiring `/v2/`). Each finding is posted as an inline diff comment. |
 
 #### `build.yml` — job `build`
 
@@ -72,7 +81,7 @@ Runs on every push and pull request.
 1. Assemble JAR + `docker build`
 2. `docker compose up --wait --wait-timeout 210`
 3. JBehave black-box test stories
-4. `docker compose down`
+4. `docker compose down` + `docker system prune -af --volumes` (reclaims ~1 GB on the runner)
 
 #### `build.yml` — job `migration-forward-compat` (needs: `blackbox-test`)
 
@@ -82,6 +91,7 @@ Skips entirely when no new `.sql` migration files are introduced. When new migra
 2. Overlays the new migration files
 3. Builds a `vanilla:compat` image from main's code + new schema
 4. Starts the full stack and runs JBehave again — verifying the current production binary survives a rolling update to the new schema
+5. `docker compose down -v` + `docker system prune -af --volumes`
 
 #### `build.yml` — job `package` (needs: `blackbox-test` + `migration-forward-compat`)
 
@@ -99,8 +109,8 @@ Triggers via `workflow_run` on completion of the build pipeline on `main`. Only 
 
 1. Publish service JAR → GitHub Packages (`com.vanilla:vanilla:1.0.0-SNAPSHOT`)
 2. Publish client JAR → GitHub Packages (`com.vanilla:vanilla-client:1.0.0-SNAPSHOT`)
-3. Trivy CVE scan — advisory only (`exit-code: 0`), emits a warning annotation for CRITICAL/HIGH findings
-4. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`
+3. Trivy CVE scan — CRITICAL CVEs block publish; HIGH CVEs emit a warning annotation only. Trivy DB cached daily (~150 MB); `scanners: vuln` skips misconfig/secret DBs. `.trivyignore` holds accepted false positives.
+4. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`; also builds and pushes the BB runner image (`vanilla-bb`)
 5. Create a GitHub release (`v<version>-sha-<sha>`) and attach `openapi.json`, `sbom.json`, `sbom.xml`, `coverage.xml`
 
 ### CI — tag-triggered release (`release.yml`)
@@ -110,8 +120,12 @@ Triggered by a `v*` tag (pushed by `make release`).
 1. Run Spock test suite
 2. Assemble + generate client JAR and OpenAPI spec
 3. Publish service and client JARs to GitHub Packages
-4. Build Docker image, Trivy scan, push to GHCR (`:version` + `:latest`)
+4. Build Docker image, Trivy scan (same CRITICAL gate + daily DB cache), push to GHCR (`:version` + `:latest`)
 5. Create GitHub release and attach `openapi.json`
+
+### Docker image
+
+Base image: `eclipse-temurin:25-jre-alpine` (~20 OS packages vs ~300 on Debian). Fewer packages means fewer CVE matches and a ~180 MB smaller pull. `bootJar` MANIFEST.MF includes `Implementation-Title`, `Implementation-Version`, and `Implementation-Vendor` so Trivy can precisely identify the artifact version.
 
 ---
 
@@ -121,13 +135,13 @@ Triggered by a `v*` tag (pushed by `make release`).
 
 `make changelog` generates `CHANGELOG.md` using git-cliff, grouped by Conventional Commit type. `make release` calls it automatically before the release commit so every version tag includes an up-to-date changelog.
 
-### ~~2. Contract tests~~ superseded
+### ~~2. Contract tests~~ ✓ superseded
 
-Covered by the API versioning policy and the `api-breaking-change-detector` PR review agent (see `pr-review` job). All endpoints are versioned under `/v1/`; breaking changes must either be made non-breaking or introduced under a new `/v2/` path. Adding fields to inbound payloads is explicitly non-breaking (`fail-on-unknown-properties: false`). Black-box tests assert all response fields, closing the remaining gap.
+Covered by the API versioning policy and the two API-focused PR review agents. All endpoints are versioned under `/v1/`; breaking changes must either be made non-breaking or introduced under a new `/v2/` path. Adding fields to inbound payloads is explicitly non-breaking (`fail-on-unknown-properties: false`). The post-commit hook scaffolds `/v2/` automatically on request. Black-box tests assert all response fields, closing the remaining gap.
 
 ### ~~3. Trivy as a build gate~~ ✓ done
 
-CRITICAL CVEs block the publish and release pipelines; HIGH CVEs emit a warning annotation only. `.trivyignore` holds accepted false positives. Both `publish.yml` and `release.yml` use the same pattern: one Trivy scan to JSON, then a "Gate on CRITICAL CVEs" step that parses the results and fails the job if any are found.
+CRITICAL CVEs block the publish and release pipelines; HIGH CVEs emit a warning annotation only. `.trivyignore` holds accepted false positives. Trivy DB is cached daily and `scanners: vuln` limits downloads to the vulnerability DB only.
 
 ### 4. Dependabot / Renovate for dependency updates
 
