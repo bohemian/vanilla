@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # Keep GitHub Actions pinned hashes current
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Surface vulnerable or outdated Gradle dependencies as PRs
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+
+  # Keep the Dockerfile base image current
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

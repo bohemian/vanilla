@@ -143,9 +143,9 @@ Covered by the API versioning policy and the two API-focused PR review agents. A
 
 CRITICAL CVEs block the publish and release pipelines; HIGH CVEs emit a warning annotation only. `.trivyignore` holds accepted false positives. Trivy DB is cached daily and `scanners: vuln` limits downloads to the vulnerability DB only.
 
-### 4. Dependabot / Renovate for dependency updates
+### ~~4. Dependabot for dependency updates~~ ✓ done
 
-The OWASP audit is a manual, slow pull that downloads the full NVD dataset each run. Dependabot or Renovate would surface vulnerable or outdated dependencies as PRs automatically. The existing SBOM output (`bom.json`) could also feed a tool like Dependency-Track for continuous monitoring without the NVD download cost.
+`.github/dependabot.yml` runs weekly (Mondays) across three ecosystems: `github-actions` (keeps pinned commit hashes current, grouped into one PR), `gradle` (surfaces vulnerable or outdated dependencies), and `docker` (keeps the Dockerfile base image current). Replaces the need for manual `make audit` runs for routine dependency hygiene.
 
 ### 5. Performance baseline
 
@@ -155,10 +155,16 @@ There is no performance regression gate. A brief k6 or Gatling smoke run against
 
 `scripts/k8s-verify.sh` runs `VerificationStories` as a readiness gate on a candidate pod but must be called manually. Wiring it into a CD tool (ArgoCD sync hook, Flux health check, or a `deploy.yml` workflow) would automate the pre-traffic-shift verification.
 
-### 7. SBOM consumption via GitHub Dependency Submission API
+### ~~7. Dependency graph via GitHub Dependency Submission API~~ ✓ done
 
-The SBOM is generated and attached to releases but nothing consumes it automatically. Submitting it to the [GitHub Dependency Submission API](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/using-the-dependency-submission-api) would surface CVEs in the GitHub Security tab on every merge, without a manual audit step.
+`gradle/actions/dependency-submission` runs in `publish.yml` on every merge to main, submitting the full Gradle dependency graph to the GitHub Dependency Submission API. CVE alerts for transitive dependencies now appear in the GitHub Security tab automatically, without a manual `make audit` run.
 
 ### 8. Branch protection enforcement
 
-The publish pipeline notes a bypassed `Changes must be made through a pull request` rule. Direct pushes to main currently skip the full PR → AI review → CI chain. Enabling required status checks and required reviews in the branch protection rule would close this gap.
+Manual repo settings change — no code required. In **Settings → Branches → Add rule** for `main`:
+
+- Enable **Require a pull request before merging**
+- Enable **Require status checks to pass** and add: `build`, `blackbox-test`, `pr-review`
+- Enable **Do not allow bypassing the above settings**
+
+This closes the gap where direct pushes to main currently skip the full PR → AI review → CI chain.
