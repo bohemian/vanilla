@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Bug scan on every commit. Bypass with: git commit --no-verify
-# Skip programmatically by setting SKIP_BUG_SCAN=1 (used internally to prevent re-entry on amend).
+# Bug scan + API breaking-change scan on every commit. Bypass with: git commit --no-verify
+# Skip programmatically with SKIP_BUG_SCAN=1 (used internally to prevent re-entry on amend).
 #
 # CLAUDE_SESSION=1  — set by Claude Code when committing on your behalf.
 #   In this mode the hook prints raw JSON findings to stdout and exits;
@@ -15,7 +15,6 @@ git rev-parse -q --verify MERGE_HEAD > /dev/null 2>&1 && exit 0
 
 # Find the highest nvm node version that has a claude binary and prepend its bin
 # dir to PATH. Subshells may otherwise resolve an older (broken) claude binary.
-# Sort by numeric version components to avoid BSD sort's v-prefix issues.
 CLAUDE_BIN=$(find "$HOME/.nvm/versions/node" -maxdepth 3 -name "claude" 2>/dev/null \
   | awk -F/ '{n=$(NF-2); gsub(/^v/,"",n); print n, $0}' \
   | sort -t. -k1,1n -k2,2n -k3,3n \
@@ -23,75 +22,179 @@ CLAUDE_BIN=$(find "$HOME/.nvm/versions/node" -maxdepth 3 -name "claude" 2>/dev/n
 [ -n "$CLAUDE_BIN" ] && export PATH="$(dirname "$CLAUDE_BIN"):$PATH"
 
 if ! command -v claude &>/dev/null; then
-  echo "⚠️  claude not found — skipping bug scan (run 'make hooks' to verify setup)"
+  echo "⚠️  claude not found — skipping scans (run 'make hooks' to verify setup)"
   exit 0
 fi
 
+# ── Bug scan ──────────────────────────────────────────────────────────────────
 echo ""
 echo "🔍 Scanning commit for bugs..."
 
-SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/qc/commit-bug-detector.md)
-# Restrict diff to Java/Groovy source files so the LLM isn't distracted by XML,
-# config, or markdown changes — the agent still sees +++ headers to identify
-# changed files for SpotBugs filtering.
-FINDINGS=$(git show HEAD --no-color -- '*.java' '*.groovy' \
+BUG_SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/qc/commit-bug-detector.md)
+BUG_FINDINGS=$(git show HEAD --no-color -- '*.java' '*.groovy' \
   | claude -p --model haiku \
     --allowedTools "Bash(./gradlew:spotbugsMain),Bash(./gradlew:pmdMain),Bash(cat:*)" \
-    --system-prompt "$SYSTEM" 2>/dev/null \
+    --system-prompt "$BUG_SYSTEM" 2>/dev/null \
   | grep -v '^\s*```' \
   | grep -v '^[^{]' \
   || true)
 
-if [[ -z "$FINDINGS" ]]; then
-  echo "✅ No bugs detected."
-  exit 0
-fi
-
-echo ""
-echo "⚠️  Potential bugs found:"
-if command -v jq &>/dev/null; then
-  echo "$FINDINGS" | jq -r '"  \(.file):\(.line) — \(.issue)"' 2>/dev/null || echo "$FINDINGS"
-else
-  echo "$FINDINGS"
-fi
-
-# When running inside a Claude Code session, emit raw JSON and exit —
-# the session handles the fix dialog interactively.
-if [[ "${CLAUDE_SESSION:-}" == "1" ]]; then
+if [[ -n "$BUG_FINDINGS" ]]; then
   echo ""
-  echo "BUG_FINDINGS_JSON_BEGIN"
-  echo "$FINDINGS"
-  echo "BUG_FINDINGS_JSON_END"
+  echo "⚠️  Potential bugs found:"
+  if command -v jq &>/dev/null; then
+    echo "$BUG_FINDINGS" | jq -r '"  \(.file):\(.line) — \(.issue)"' 2>/dev/null || echo "$BUG_FINDINGS"
+  else
+    echo "$BUG_FINDINGS"
+  fi
+else
+  echo "✅ No bugs detected."
+fi
+
+# ── API breaking-change scan ──────────────────────────────────────────────────
+echo ""
+echo "🔎 Scanning for breaking API changes..."
+
+API_FINDINGS=""
+if [[ -f ".claude/agents/qc/api-version-required-detector.md" ]]; then
+  API_SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' .claude/agents/qc/api-version-required-detector.md)
+  API_FINDINGS=$(git show HEAD --no-color -- '*.java' \
+    | claude -p --model haiku \
+      --system-prompt "$API_SYSTEM" 2>/dev/null \
+    | grep -v '^\s*```' \
+    | grep -v '^[^{]' \
+    || true)
+fi
+
+if [[ -n "$API_FINDINGS" ]]; then
+  echo ""
+  echo "⚠️  Breaking API changes detected (require /v2/ introduction):"
+  if command -v jq &>/dev/null; then
+    echo "$API_FINDINGS" | jq -r '"  \(.endpoint) [\(.http_method)] — \(.issue)"' 2>/dev/null || echo "$API_FINDINGS"
+  else
+    echo "$API_FINDINGS"
+  fi
+else
+  echo "✅ No breaking API changes."
+fi
+
+# ── CLAUDE_SESSION mode: emit raw JSON for all findings and exit ───────────────
+if [[ "${CLAUDE_SESSION:-}" == "1" ]]; then
+  if [[ -n "$BUG_FINDINGS" ]]; then
+    echo ""
+    echo "BUG_FINDINGS_JSON_BEGIN"
+    echo "$BUG_FINDINGS"
+    echo "BUG_FINDINGS_JSON_END"
+  fi
+  if [[ -n "$API_FINDINGS" ]]; then
+    echo ""
+    echo "API_BREAK_JSON_BEGIN"
+    echo "$API_FINDINGS"
+    echo "API_BREAK_JSON_END"
+  fi
   exit 0
 fi
 
-# --- Terminal (non-Claude-Code) interactive flow ---
+# ── Terminal interactive mode ─────────────────────────────────────────────────
 
-echo ""
-printf "Apply fixes interactively? [y/N] "
-read -r response < /dev/tty
-[[ "$response" != "y" && "$response" != "Y" ]] && exit 0
+# Bug fix dialog
+if [[ -n "$BUG_FINDINGS" ]]; then
+  echo ""
+  printf "Apply bug fixes interactively? [y/N] "
+  read -r response < /dev/tty
+  if [[ "$response" == "y" || "$response" == "Y" ]]; then
+    TMPFILE=$(mktemp /tmp/bug-findings-XXXXXX.json)
+    trap 'rm -f "$TMPFILE"' EXIT
+    printf '%s\n' "$BUG_FINDINGS" > "$TMPFILE"
 
-# Pass findings to an interactive claude session for applying fixes
-TMPFILE=$(mktemp /tmp/bug-findings-XXXXXX.json)
-trap 'rm -f "$TMPFILE"' EXIT
-printf '%s\n' "$FINDINGS" > "$TMPFILE"
-
-claude "The following bugs were found in the latest commit. Use the Edit tool to apply the fix for each one:
+    claude "The following bugs were found in the latest commit. Use the Edit tool to apply the fix for each one:
 
 $(cat "$TMPFILE")"
 
-# Amend the commit if any files were changed
-if git diff HEAD --quiet 2>/dev/null; then
-  echo "No changes were made."
+    if ! git diff HEAD --quiet 2>/dev/null; then
+      echo ""
+      printf "Amend commit with these fixes? [Y/n] "
+      read -r amend < /dev/tty
+      if [[ "$amend" != "n" && "$amend" != "N" ]]; then
+        git add -A
+        SKIP_BUG_SCAN=1 git commit --amend --no-edit
+        echo "✅ Commit amended with bug fixes."
+      fi
+    else
+      echo "No changes were made."
+    fi
+  fi
+fi
+
+# API break dialog
+if [[ -z "$API_FINDINGS" ]]; then
   exit 0
 fi
 
 echo ""
-printf "Amend commit with these fixes? [Y/n] "
-read -r amend < /dev/tty
-if [[ "$amend" != "n" && "$amend" != "N" ]]; then
-  git add -A
-  SKIP_BUG_SCAN=1 git commit --amend --no-edit
-  echo "✅ Commit amended with fixes."
+printf "Should Claude create /v2/ endpoint(s) and tests? [y/N] "
+read -r create_v2 < /dev/tty
+
+if [[ "$create_v2" != "y" && "$create_v2" != "Y" ]]; then
+  echo "Skipped. Remember to introduce /v2/ before merging to main."
+  exit 0
+fi
+
+# Calculate 6-month sunset date — try python3 first (cross-platform), fall back to BSD/GNU date
+SUNSET=$(python3 -c "
+import datetime
+d = datetime.date.today()
+m = d.month + 6; y = d.year + (m - 1) // 12; m = ((m - 1) % 12) + 1
+print(f'{y}-{m:02d}-{d.day:02d}')
+" 2>/dev/null) \
+|| SUNSET=$(date -v+6m "+%Y-%m-%d" 2>/dev/null) \
+|| SUNSET=$(date -d "+6 months" "+%Y-%m-%d" 2>/dev/null) \
+|| SUNSET="(6 months from today)"
+
+echo ""
+printf "Mark /v1/ endpoint(s) as @Deprecated with sunset date %s? [y/N] " "$SUNSET"
+read -r deprecate_v1 < /dev/tty
+
+TMPFILE=$(mktemp /tmp/api-break-XXXXXX.json)
+trap 'rm -f "$TMPFILE"' EXIT
+printf '%s\n' "$API_FINDINGS" > "$TMPFILE"
+
+if [[ "$deprecate_v1" == "y" || "$deprecate_v1" == "Y" ]]; then
+  DEPRECATION_STEP="
+3. Mark each affected /v1/ endpoint method with:
+   - @Deprecated
+   - @Operation(deprecated = true, description = \"Deprecated. Use /v2/... instead. Scheduled for removal: $SUNSET.\")
+     (import io.swagger.v3.oas.annotations.Operation — Springdoc picks this up automatically in the OpenAPI spec)
+4. Run ./gradlew test and confirm it passes.
+5. If tests pass, stage all changed files with 'git add -A'."
+  STEP_NUM="5"
+else
+  DEPRECATION_STEP="
+3. Run ./gradlew test and confirm it passes.
+4. If tests pass, stage all changed files with 'git add -A'."
+  STEP_NUM="4"
+fi
+
+claude "Breaking API changes were detected in the latest commit. Perform these steps:
+
+1. Create /v2/ endpoint(s) in the controller(s), mirroring the /v1/ implementation but incorporating the breaking change. Use a @RequestMapping(\"/v2\") class-level annotation — either add a new controller class or add v2 methods alongside v1 on the existing controller.
+2. Keep all /v1/ endpoint(s) completely intact.
+$DEPRECATION_STEP
+
+Then duplicate the relevant /v1/ Spock test methods in the existing spec file(s), changing the path to /v2/ and asserting the new behaviour. Keep the /v1/ tests unchanged.
+
+Breaking change findings:
+$(cat "$TMPFILE")"
+
+if ! git diff HEAD --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
+  echo ""
+  printf "Amend commit with /v2/ endpoint(s) and tests? [Y/n] "
+  read -r amend < /dev/tty
+  if [[ "$amend" != "n" && "$amend" != "N" ]]; then
+    git add -A
+    SKIP_BUG_SCAN=1 git commit --amend --no-edit
+    echo "✅ Commit amended with /v2/ endpoint(s) and tests."
+  fi
+else
+  echo "No changes were made."
 fi
