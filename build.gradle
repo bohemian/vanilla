@@ -6,7 +6,7 @@ plugins {
     id 'maven-publish'
     id 'org.springframework.boot' version '4.0.1'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'com.diffplug.spotless' version '7.0.3'
+    id 'com.diffplug.spotless' version '8.12.0'
     id 'com.github.spotbugs' version '6.1.11'
     id 'info.solidsoft.pitest' version '1.19.0'
     // Generates openapi.json at build time by booting the app against H2 in-memory DB.
