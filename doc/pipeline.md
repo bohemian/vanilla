@@ -57,10 +57,13 @@ Two workflows run in parallel on every PR push.
 
 #### `pr.yml`
 
-| Job           | Trigger                           | What it does                                                                                                                                                                                                                                                                                                                                                                                  |
-|---------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `describe-pr` | PR opened (not subsequent pushes) | Claude generates a What / Why / How / Test plan and writes it into the PR description                                                                                                                                                                                                                                                                                                         |
-| `pr-review`   | Every PR push                     | Claude orchestrates six sub-agents in parallel: **spelling-checker**, **introduced-bug-detector**, **java-best-practices**, **security-reviewer**, **api-breaking-change-detector** (fixable breaking changes → one-click suggestion blocks), **api-version-bump-required** (structural removals/renames → plain comment requiring `/v2/`). Each finding is posted as an inline diff comment. |
+Both workflows cancel any in-progress run on the same PR when a new push arrives.
+
+| Job            | Trigger                           | What it does                                                                                                                                                                                                                                                                                                                                                                                  |
+|----------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `describe-pr`  | PR opened (not subsequent pushes) | Claude generates a What / Why / How / Test plan and writes it into the PR description                                                                                                                                                                                                                                                                                                         |
+| `pr-review`    | Every PR push                     | Claude orchestrates six sub-agents in parallel: **spelling-checker**, **introduced-bug-detector**, **java-best-practices**, **security-reviewer**, **api-breaking-change-detector** (fixable breaking changes → one-click suggestion blocks), **api-version-bump-required** (structural removals/renames → plain comment requiring `/v2/`). Each finding is posted as an inline diff comment. |
+| `openapi-diff` | Every PR push                     | Generates the branch's OpenAPI spec, fetches the `openapi-spec` artifact from the latest successful `main` build, and runs `oasdiff breaking` between them. Posts a PR comment listing any breaking changes with a reminder to introduce a `/v2/` path. Skips gracefully if no main artifact exists yet.                                                                                      |
 
 #### `build.yml` — job `build`
 
@@ -107,11 +110,13 @@ Skips entirely when no new `.sql` migration files are introduced. When new migra
 
 Triggers via `workflow_run` on completion of the build pipeline on `main`. Only fires for PR merges — not direct pushes to main (detected by parent-commit count on the merge commit).
 
-1. Publish service JAR → GitHub Packages (`com.vanilla:vanilla:1.0.0-SNAPSHOT`)
-2. Publish client JAR → GitHub Packages (`com.vanilla:vanilla-client:1.0.0-SNAPSHOT`)
-3. Trivy CVE scan — CRITICAL CVEs block publish; HIGH CVEs emit a warning annotation only. Trivy DB cached daily (~150 MB); `scanners: vuln` skips misconfig/secret DBs. `.trivyignore` holds accepted false positives.
-4. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`; also builds and pushes the BB runner image (`vanilla-bb`)
-5. Create a GitHub release (`v<version>-sha-<sha>`) and attach `openapi.json`, `sbom.json`, `sbom.xml`, `coverage.xml`
+1. Submit Gradle dependency graph to the GitHub Dependency Submission API (surfaces CVEs in the Security tab)
+2. Publish service JAR → GitHub Packages (`com.vanilla:vanilla:1.0.0-SNAPSHOT`)
+3. Publish client JAR → GitHub Packages (`com.vanilla:vanilla-client:1.0.0-SNAPSHOT`)
+4. Trivy CVE scan — CRITICAL CVEs block publish; HIGH CVEs emit a warning annotation only. Trivy DB cached daily (~150 MB); `scanners: vuln` skips misconfig/secret DBs. `.trivyignore` holds accepted false positives.
+5. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`; also builds and pushes the BB runner image (`vanilla-bb`)
+6. Attest build provenance — `actions/attest-build-provenance` creates a signed SLSA attestation linking the image digest to the exact source commit and workflow run, stored in GitHub's trust ledger. Verifiable with `gh attestation verify oci://ghcr.io/bohemian/vanilla:latest --repo bohemian/vanilla`
+7. Create a GitHub release (`v<version>-sha-<sha>`) and attach `openapi.json`, `sbom.json`, `sbom.xml`, `coverage.xml`
 
 ### CI — tag-triggered release (`release.yml`)
 
@@ -164,7 +169,21 @@ There is no performance regression gate. A brief k6 or Gatling smoke run against
 Manual repo settings change — no code required. In **Settings → Branches → Add rule** for `main`:
 
 - Enable **Require a pull request before merging**
-- Enable **Require status checks to pass** and add: `build`, `blackbox-test`, `pr-review`
+- Enable **Require status checks to pass** and add: `build`, `blackbox-test`, `pr-review`, `openapi-diff`
 - Enable **Do not allow bypassing the above settings**
 
 This closes the gap where direct pushes to main currently skip the full PR → AI review → CI chain.
+
+---
+
+### ~~9. Concurrency cancellation~~ ✓ done
+
+`build.yml` and `pr.yml` both have `concurrency: cancel-in-progress: true` keyed on the branch/PR ref. Superseded runs are cancelled automatically when a new push arrives, saving runner minutes during rapid iteration. `publish.yml` and `release.yml` are intentionally excluded — those must always run to completion.
+
+### ~~10. SLSA provenance attestation~~ ✓ done
+
+See step 6 of `publish.yml` above.
+
+### ~~11. OpenAPI diff on PR~~ ✓ done
+
+See `openapi-diff` job in `pr.yml` above. Complements the AI-based `api-version-bump-required` agent with a deterministic machine-readable gate.
