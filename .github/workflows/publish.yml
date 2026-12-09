@@ -73,13 +73,21 @@ jobs:
           cd -
           git worktree remove /tmp/prev-main --force
 
-      # Analyse commits since the last tag and bump the semver version.
-      # Breaking changes (! or BREAKING CHANGE) → major; feat → minor; everything else → patch.
+      # Install the Claude CLI so the release-advisor agent can be invoked
+      # the same way scripts/release.sh calls it locally.
+      - name: Install Claude CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      # Delegate semver bump decision to the release-advisor agent.
+      # Same agent + same logic used by `make release` locally — keeps
+      # automated and human-initiated releases consistent.
       # Strips -SNAPSHOT, writes the new version into build.gradle, commits and tags.
       # The resulting commit has exactly one parent so gate-publish returns should_publish=false
       # and does not trigger another publish cycle.
       - name: Bump version
         id: bump
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -88,22 +96,34 @@ jobs:
           CURRENT=$(grep "^version" build.gradle | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 
           if [ -z "$LAST_TAG" ]; then
-            # First ever release — just strip SNAPSHOT
+            # First ever release — no commits to analyse, just strip SNAPSHOT
             NEW_VERSION="$CURRENT"
           else
             COMMITS=$(git log "${LAST_TAG}..HEAD" --format="%s")
-            if echo "$COMMITS" | grep -qE '!:|BREAKING CHANGE'; then BUMP=major
-            elif echo "$COMMITS" | grep -qE '^feat'; then BUMP=minor
-            else BUMP=patch; fi
 
-            LAST_VERSION="${LAST_TAG#v}"
-            NEW_VERSION=$(python3 -c "
-          parts = '$LAST_VERSION'.split('.')
+            SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' \
+              .claude/agents/release-advisor/release-advisor.md)
+
+            RESPONSE=$(printf "Current version: %s\n\nCommits:\n%s" \
+                "$CURRENT" "$COMMITS" \
+              | claude -p --model haiku \
+                  --system-prompt "$SYSTEM" 2>/dev/null \
+              | grep -Eo '\{[^}]+\}' | head -1 || true)
+
+            if [ -z "$RESPONSE" ]; then
+              echo "⚠️  release-advisor returned no response — defaulting to patch bump"
+              BUMP=patch
+              NEW_VERSION=$(python3 -c "
+          parts = '$CURRENT'.split('.')
           major,minor,patch = int(parts[0]),int(parts[1]),int(parts[2])
-          if '$BUMP'=='major': print(f'{major+1}.0.0')
-          elif '$BUMP'=='minor': print(f'{major}.{minor+1}.0')
-          else: print(f'{major}.{minor}.{patch+1}')
+          print(f'{major}.{minor}.{patch+1}')
           ")
+            else
+              BUMP=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['bump'])")
+              NEW_VERSION=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['suggested'])")
+              REASON=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('reason',''))")
+              echo "release-advisor: $BUMP bump → v$NEW_VERSION — $REASON"
+            fi
           fi
 
           sed -i "s/^version = .*/version = '$NEW_VERSION'/" build.gradle
