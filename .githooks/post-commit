@@ -140,14 +140,8 @@ if [[ "$create_v2" != "y" && "$create_v2" != "Y" ]]; then
   exit 0
 fi
 
-# Calculate 6-month sunset date — try python3 first (cross-platform), fall back to BSD/GNU date
-SUNSET=$(python3 -c "
-import datetime
-d = datetime.date.today()
-m = d.month + 6; y = d.year + (m - 1) // 12; m = ((m - 1) % 12) + 1
-print(f'{y}-{m:02d}-{d.day:02d}')
-" 2>/dev/null) \
-|| SUNSET=$(date -v+6m "+%Y-%m-%d" 2>/dev/null) \
+# Calculate 6-month sunset date — BSD date (macOS), then GNU date (Linux)
+SUNSET=$(date -v+6m "+%Y-%m-%d" 2>/dev/null) \
 || SUNSET=$(date -d "+6 months" "+%Y-%m-%d" 2>/dev/null) \
 || SUNSET="(6 months from today)"
 

@@ -112,16 +112,12 @@ jobs:
 
             if [ -z "$RESPONSE" ]; then
               echo "⚠️  release-advisor returned no response — defaulting to patch bump"
-              BUMP=patch
-              NEW_VERSION=$(python3 -c "
-          parts = '$CURRENT'.split('.')
-          major,minor,patch = int(parts[0]),int(parts[1]),int(parts[2])
-          print(f'{major}.{minor}.{patch+1}')
-          ")
+              IFS='.' read -r major minor patch <<< "$CURRENT"
+              NEW_VERSION="$major.$minor.$((patch + 1))"
             else
-              BUMP=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['bump'])")
-              NEW_VERSION=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['suggested'])")
-              REASON=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('reason',''))")
+              BUMP=$(echo "$RESPONSE" | jq -r '.bump')
+              NEW_VERSION=$(echo "$RESPONSE" | jq -r '.suggested')
+              REASON=$(echo "$RESPONSE" | jq -r '.reason // ""')
               echo "release-advisor: $BUMP bump → v$NEW_VERSION — $REASON"
             fi
           fi
