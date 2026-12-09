@@ -130,11 +130,44 @@ jobs:
           docker push ghcr.io/bohemian/vanilla:${{ steps.meta.outputs.version }}
           docker push ghcr.io/bohemian/vanilla:latest
 
+      - name: Install oasdiff
+        run: curl -sSfL https://raw.githubusercontent.com/tufin/oasdiff/main/install.sh | sh -s -- -b /usr/local/bin
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" \
-            --title "${{ github.ref_name }}" \
+          TAG="${{ github.ref_name }}"
+
+          # Fetch previous release openapi.json BEFORE creating the new release
+          PREV_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "null" ]; then
+            gh release download "$PREV_TAG" --pattern "openapi.json" \
+              --output /tmp/prev-openapi.json 2>/dev/null || true
+          fi
+          if [ -f /tmp/prev-openapi.json ]; then
+            oasdiff changelog /tmp/prev-openapi.json build/docs/openapi/openapi.json \
+              --format markdown > /tmp/api-changelog.md 2>/dev/null || true
+          fi
+
+          # Create release with auto-generated commit notes
+          gh release create "$TAG" \
+            --title "$TAG" \
             --generate-notes \
             "build/docs/openapi/openapi.json#openapi.json"
+
+          # Prepend API changes section if the spec changed
+          if [ -s /tmp/api-changelog.md ]; then
+            CURRENT_NOTES=$(gh release view "$TAG" --json body --jq '.body')
+            cat > /tmp/release-notes.md << 'EOF'
+## 🔔 API Changes
+
+> [!WARNING]
+> Review all changes carefully — including additions. Clients that treat the OpenAPI spec as a strict contract may be affected by new fields as well as removals.
+
+EOF
+            cat /tmp/api-changelog.md >> /tmp/release-notes.md
+            printf '\n---\n\n' >> /tmp/release-notes.md
+            printf '%s' "$CURRENT_NOTES" >> /tmp/release-notes.md
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+          fi
