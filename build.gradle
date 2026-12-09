@@ -62,7 +62,7 @@ spotbugsMain {
 spotbugsTest { enabled = false }
 
 pmd {
-    toolVersion = '7.7.0'
+    toolVersion = '7.30.0'
     consoleOutput = false
     ignoreFailures = true  // findings are advisory
     ruleSetFiles = files('config/pmd-rules.xml')
@@ -70,9 +70,6 @@ pmd {
 }
 
 pmdMain {
-    // No maxHeapSize — keeps PMD in classloader isolation (same JVM as Gradle daemon)
-    // so the -Xss8m in org.gradle.jvmargs applies and prevents StackOverflowError
-    // on Java 25 source. The daemon's -Xmx256m is sufficient for PMD analysis.
     reports {
         xml { required = true }
         html { required = false }
