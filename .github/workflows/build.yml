@@ -25,6 +25,9 @@ jobs:
           # Without this, a push-triggered run checks out a detached HEAD and can't push
           # the Spotless formatting commit back to the branch.
           ref: ${{ github.head_ref || github.ref_name }}
+          # gitleaks scans the diff from the base of the PR to HEAD; without full history
+          # it cannot resolve the base commit SHA and fails with "unknown revision".
+          fetch-depth: 0
 
       # Scan for secrets before any compilation or artifact production.
       # Findings fail the build; false positives can be suppressed with # gitleaks:allow
