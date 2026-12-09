@@ -63,7 +63,7 @@ Both workflows cancel any in-progress run on the same PR when a new push arrives
 |----------------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `describe-pr`  | PR opened (not subsequent pushes) | Claude generates a What / Why / How / Test plan and writes it into the PR description                                                                                                                                                                                                                                                                                                         |
 | `pr-review`    | Every PR push                     | Claude orchestrates six sub-agents in parallel: **spelling-checker**, **introduced-bug-detector**, **java-best-practices**, **security-reviewer**, **api-breaking-change-detector** (fixable breaking changes → one-click suggestion blocks), **api-version-bump-required** (structural removals/renames → plain comment requiring `/v2/`). Each finding is posted as an inline diff comment. |
-| `openapi-diff` | Every PR push                     | Generates the branch's OpenAPI spec, fetches the `openapi-spec` artifact from the latest successful `main` build, and runs `oasdiff breaking` between them. Posts a PR comment listing any breaking changes with a reminder to introduce a `/v2/` path. Skips gracefully if no main artifact exists yet.                                                                                      |
+| `openapi-diff` | Every PR push                     | Generates the branch's OpenAPI spec, checks out `main` in a git worktree and generates its spec independently (no artifact dependency), then runs `oasdiff breaking` between them. Posts a PR comment listing any breaking changes with a reminder to introduce a `/v2/` path.                                                                                                                |
 
 #### `build.yml` — job `build`
 
@@ -110,23 +110,26 @@ Skips entirely when no new `.sql` migration files are introduced. When new migra
 
 Triggers via `workflow_run` on completion of the build pipeline on `main`. Only fires for PR merges — not direct pushes to main (detected by parent-commit count on the merge commit).
 
-1. Submit Gradle dependency graph to the GitHub Dependency Submission API (surfaces CVEs in the Security tab)
-2. Publish service JAR → GitHub Packages (`com.vanilla:vanilla:1.0.0-SNAPSHOT`)
-3. Publish client JAR → GitHub Packages (`com.vanilla:vanilla-client:1.0.0-SNAPSHOT`)
-4. Trivy CVE scan — CRITICAL CVEs block publish; HIGH CVEs emit a warning annotation only. Trivy DB cached daily (~150 MB); `scanners: vuln` skips misconfig/secret DBs. `.trivyignore` holds accepted false positives.
-5. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`; also builds and pushes the BB runner image (`vanilla-bb`)
-6. Attest build provenance — `actions/attest-build-provenance` creates a signed SLSA attestation linking the image digest to the exact source commit and workflow run, stored in GitHub's trust ledger. Verifiable with `gh attestation verify oci://ghcr.io/bohemian/vanilla:latest --repo bohemian/vanilla`
-7. Create a GitHub release (`v<version>-sha-<sha>`) and attach `openapi.json`, `sbom.json`, `sbom.xml`, `coverage.xml`
+1. **Auto semver version bump** — analyses conventional commits since the last tag: `BREAKING CHANGE`/`!` → major, `feat` → minor, everything else → patch. Strips `-SNAPSHOT`, writes the new version into `build.gradle`, commits `chore(release): vX.Y.Z`, tags `vX.Y.Z`, and pushes. The resulting commit has one parent so `gate-publish` correctly identifies it as a non-PR push and does not retrigger a second publish cycle.
+2. **Generate previous OpenAPI spec from source** — checks out `HEAD^1` (main before the merge) in a git worktree, runs `./gradlew generateOpenApiDocs` independently, then removes the worktree. No dependency on previously published artifacts.
+3. Submit Gradle dependency graph to the GitHub Dependency Submission API (surfaces CVEs in the Security tab)
+4. Publish service JAR → GitHub Packages (`com.vanilla:vanilla:<version>`)
+5. Publish client JAR → GitHub Packages (`com.vanilla:vanilla-client:<version>`)
+6. Trivy CVE scan — CRITICAL CVEs block publish; HIGH CVEs emit a warning annotation only. Trivy DB cached daily (~150 MB); `scanners: vuln` skips misconfig/secret DBs. `.trivyignore` holds accepted false positives.
+7. Build and push Docker images → GHCR with three tags: `:<version>`, `:sha-<sha>`, `:latest`; also builds and pushes the BB runner image (`vanilla-bb`)
+8. Attest build provenance — `actions/attest-build-provenance` creates a signed SLSA attestation linking the image digest to the exact source commit and workflow run, stored in GitHub's trust ledger. Verifiable with `gh attestation verify oci://ghcr.io/bohemian/vanilla:latest --repo bohemian/vanilla`
+9. Create a GitHub release (`v<version>-sha-<sha>`) and attach `openapi.json`, `sbom.json`, `sbom.xml`, `coverage.xml`; prepends API changelog (from worktree-generated previous spec) to release notes if the spec changed
 
 ### CI — tag-triggered release (`release.yml`)
 
-Triggered by a `v*` tag (pushed by `make release`).
+Triggered by a `v*` tag pushed by a human (guarded by `if: "!contains(github.actor, 'github-actions')"` — automated tags from `publish.yml` are ignored to prevent double-publish).
 
 1. Run Spock test suite
 2. Assemble + generate client JAR and OpenAPI spec
-3. Publish service and client JARs to GitHub Packages
-4. Build Docker image, Trivy scan (same CRITICAL gate + daily DB cache), push to GHCR (`:version` + `:latest`)
-5. Create GitHub release and attach `openapi.json`
+3. **Generate previous OpenAPI spec from source** — checks out the previous git tag in a worktree, generates its spec independently, removes the worktree
+4. Publish service and client JARs to GitHub Packages
+5. Build Docker image, Trivy scan (same CRITICAL gate + daily DB cache), push to GHCR (`:version` + `:latest`)
+6. Create GitHub release, attach `openapi.json`, prepend API changelog from worktree-generated previous spec if the spec changed
 
 ### Docker image
 

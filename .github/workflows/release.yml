@@ -12,10 +12,15 @@ permissions:
 
 jobs:
   release:
+    # Only fire for tags pushed by humans. The publish.yml workflow pushes v* tags
+    # automatically on every merge to main — this guard prevents a double-publish.
+    if: "!contains(github.actor, 'github-actions')"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # full history needed to find previous tag for spec diff
 
       - name: Set up Java 21 (for Spotless)
         uses: actions/setup-java@v5
@@ -46,6 +51,24 @@ jobs:
 
       - name: Generate OpenAPI spec and client JAR
         run: ./gradlew clientJar
+
+      # Generate the previous version's OpenAPI spec independently from source.
+      # Uses a git worktree checked out at the previous tag so this build has
+      # no dependency on any previously published artifact.
+      - name: Generate previous OpenAPI spec
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            git worktree add /tmp/prev-tag "$PREV_TAG"
+            cd /tmp/prev-tag
+            chmod +x gradlew
+            ./gradlew generateOpenApiDocs --quiet 2>/dev/null || true
+            if [ -f build/docs/openapi/openapi.json ]; then
+              cp build/docs/openapi/openapi.json /tmp/prev-openapi.json
+            fi
+            cd -
+            git worktree remove /tmp/prev-tag --force
+          fi
 
       - name: Publish service JAR to GitHub Packages
         run: ./gradlew publish
@@ -139,12 +162,7 @@ jobs:
         run: |
           TAG="${{ github.ref_name }}"
 
-          # Fetch previous release openapi.json BEFORE creating the new release
-          PREV_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || echo "")
-          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "null" ]; then
-            gh release download "$PREV_TAG" --pattern "openapi.json" \
-              --output /tmp/prev-openapi.json 2>/dev/null || true
-          fi
+          # Diff against the previous spec generated from source (by the worktree step above)
           if [ -f /tmp/prev-openapi.json ]; then
             oasdiff changelog /tmp/prev-openapi.json build/docs/openapi/openapi.json \
               --format markdown > /tmp/api-changelog.md 2>/dev/null || true
