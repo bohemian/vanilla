@@ -169,7 +169,7 @@ There is no performance regression gate. A brief k6 or Gatling smoke run against
 Manual repo settings change — no code required. In **Settings → Branches → Add rule** for `main`:
 
 - Enable **Require a pull request before merging**
-- Enable **Require status checks to pass** and add: `build`, `blackbox-test`, `pr-review`, `openapi-diff`
+- Enable **Require status checks to pass** and add: `build`, `blackbox-test`, `pr-review`
 - Enable **Do not allow bypassing the above settings**
 
 This closes the gap where direct pushes to main currently skip the full PR → AI review → CI chain.
