@@ -70,7 +70,9 @@ pmd {
 }
 
 pmdMain {
-    maxHeapSize = '128m'
+    // No maxHeapSize — keeps PMD in classloader isolation (same JVM as Gradle daemon)
+    // so the -Xss8m in org.gradle.jvmargs applies and prevents StackOverflowError
+    // on Java 25 source. The daemon's -Xmx256m is sufficient for PMD analysis.
     reports {
         xml { required = true }
         html { required = false }
