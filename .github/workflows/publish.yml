@@ -43,6 +43,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0  # full history needed for version bump and prev-spec generation
 
       - name: Set up Java 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -55,6 +56,82 @@ jobs:
 
       - name: Grant execute permission
         run: chmod +x gradlew
+
+      # Generate the previous version's OpenAPI spec independently from source.
+      # HEAD^1 on the merge commit is the previous tip of main (before the PR merged) —
+      # exactly the right base for the API changelog. Must run BEFORE the version bump
+      # so HEAD still points at the merge commit.
+      - name: Generate previous OpenAPI spec
+        run: |
+          git worktree add /tmp/prev-main HEAD^1
+          cd /tmp/prev-main
+          chmod +x gradlew
+          ./gradlew generateOpenApiDocs --quiet 2>/dev/null || true
+          if [ -f build/docs/openapi/openapi.json ]; then
+            cp build/docs/openapi/openapi.json /tmp/prev-openapi.json
+          fi
+          cd -
+          git worktree remove /tmp/prev-main --force
+
+      # Install the Claude CLI so the release-advisor agent can be invoked
+      # the same way scripts/release.sh calls it locally.
+      - name: Install Claude CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      # Delegate semver bump decision to the release-advisor agent.
+      # Same agent + same logic used by `make release` locally — keeps
+      # automated and human-initiated releases consistent.
+      # Strips -SNAPSHOT, writes the new version into build.gradle, commits and tags.
+      # The resulting commit has exactly one parent so gate-publish returns should_publish=false
+      # and does not trigger another publish cycle.
+      - name: Bump version
+        id: bump
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          CURRENT=$(grep "^version" build.gradle | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+
+          if [ -z "$LAST_TAG" ]; then
+            # First ever release — no commits to analyse, just strip SNAPSHOT
+            NEW_VERSION="$CURRENT"
+          else
+            COMMITS=$(git log "${LAST_TAG}..HEAD" --format="%s")
+
+            SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' \
+              .claude/agents/release-advisor/release-advisor.md)
+
+            RESPONSE=$(printf "Current version: %s\n\nCommits:\n%s" \
+                "$CURRENT" "$COMMITS" \
+              | claude -p --model haiku \
+                  --system-prompt "$SYSTEM" 2>/dev/null \
+              | grep -Eo '\{[^}]+\}' | head -1 || true)
+
+            if [ -z "$RESPONSE" ]; then
+              echo "⚠️  release-advisor returned no response — defaulting to patch bump"
+              BUMP=patch
+              NEW_VERSION=$(python3 -c "
+          parts = '$CURRENT'.split('.')
+          major,minor,patch = int(parts[0]),int(parts[1]),int(parts[2])
+          print(f'{major}.{minor}.{patch+1}')
+          ")
+            else
+              BUMP=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['bump'])")
+              NEW_VERSION=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['suggested'])")
+              REASON=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin).get('reason',''))")
+              echo "release-advisor: $BUMP bump → v$NEW_VERSION — $REASON"
+            fi
+          fi
+
+          sed -i "s/^version = .*/version = '$NEW_VERSION'/" build.gradle
+          git add build.gradle
+          git commit -m "chore(release): v$NEW_VERSION"
+          git tag "v$NEW_VERSION"
+          git push origin HEAD:main --tags
+          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
 
       # Submit the Gradle dependency graph to the GitHub Dependency Submission API.
       # This surfaces CVEs in the GitHub Security tab on every merge without a
@@ -79,7 +156,7 @@ jobs:
       - name: Extract version
         id: meta
         run: |
-          VERSION=$(./gradlew properties -q | grep '^version:' | awk '{print $2}')
+          VERSION=${{ steps.bump.outputs.version }}
           SHA=$(git rev-parse --short HEAD)
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "sha=$SHA" >> $GITHUB_OUTPUT
@@ -218,13 +295,7 @@ jobs:
         run: |
           TAG="v${{ steps.meta.outputs.version }}-sha-${{ steps.meta.outputs.sha }}"
 
-          # Fetch previous release openapi.json BEFORE creating the new release
-          # so gh release list returns the previous tag, not the one we're about to create.
-          PREV_TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || echo "")
-          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "null" ]; then
-            gh release download "$PREV_TAG" --pattern "openapi.json" \
-              --output /tmp/prev-openapi.json 2>/dev/null || true
-          fi
+          # Diff against the previous spec generated from source (by the worktree step above)
           if [ -f /tmp/prev-openapi.json ]; then
             oasdiff changelog /tmp/prev-openapi.json build/docs/openapi/openapi.json \
               --format markdown > /tmp/api-changelog.md 2>/dev/null || true

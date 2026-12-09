@@ -46,6 +46,8 @@ jobs:
     if: github.actor != 'github-actions[bot]'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0  # need full history to check out main branch for base spec
 
       - name: Set up Java 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -62,32 +64,36 @@ jobs:
       - name: Generate PR branch OpenAPI spec
         run: ./gradlew generateOpenApiDocs
 
-      - name: Fetch base spec from latest main build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Generate the base spec from main branch source — no dependency on previously
+      # published artifacts. The worktree shares the Gradle cache seeded above.
+      - name: Generate base OpenAPI spec from main
+        id: base
         run: |
-          RUN_ID=$(gh api \
-            "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
-            --jq '.workflow_runs[0].id')
-          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
-            echo "No successful main build found — skipping diff"
-            echo "skip=true" >> $GITHUB_ENV
+          git fetch origin main --depth=1
+          git worktree add /tmp/main-branch origin/main
+          cd /tmp/main-branch
+          chmod +x gradlew
+          ./gradlew generateOpenApiDocs --quiet 2>/dev/null || true
+          if [ -f build/docs/openapi/openapi.json ]; then
+            cp build/docs/openapi/openapi.json /tmp/base-openapi.json
+            echo "found=true" >> $GITHUB_OUTPUT
           else
-            gh run download "$RUN_ID" -n openapi-spec -D /tmp/base-openapi/ 2>/dev/null \
-              || { echo "skip=true" >> $GITHUB_ENV; echo "Artifact not found — skipping diff"; }
+            echo "found=false" >> $GITHUB_OUTPUT
           fi
+          cd -
+          git worktree remove /tmp/main-branch --force
 
       - name: Install oasdiff
-        if: env.skip != 'true'
+        if: steps.base.outputs.found == 'true'
         run: |
           curl -sSfL https://raw.githubusercontent.com/tufin/oasdiff/main/install.sh | sh -s -- -b /usr/local/bin
 
       - name: Diff OpenAPI specs
-        if: env.skip != 'true'
+        if: steps.base.outputs.found == 'true'
         id: diff
         run: |
           oasdiff breaking \
-            /tmp/base-openapi/openapi.json \
+            /tmp/base-openapi.json \
             build/docs/openapi/openapi.json \
             --format markdown > /tmp/breaking.md 2>/dev/null || true
           if [ -s /tmp/breaking.md ]; then
@@ -98,7 +104,7 @@ jobs:
           fi
 
       - name: Comment breaking changes on PR
-        if: env.skip != 'true' && steps.diff.outputs.has_breaking == 'true'
+        if: steps.base.outputs.found == 'true' && steps.diff.outputs.has_breaking == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
