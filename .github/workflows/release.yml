@@ -177,13 +177,8 @@ jobs:
           # Prepend API changes section if the spec changed
           if [ -s /tmp/api-changelog.md ]; then
             CURRENT_NOTES=$(gh release view "$TAG" --json body --jq '.body')
-            cat > /tmp/release-notes.md << 'EOF'
-## 🔔 API Changes
-
-> [!WARNING]
-> Review all changes carefully — including additions. Clients that treat the OpenAPI spec as a strict contract may be affected by new fields as well as removals.
-
-EOF
+            printf '## 🔔 API Changes\n\n> [!WARNING]\n> Review all changes carefully — including additions. Clients that treat the OpenAPI spec as a strict contract may be affected by new fields as well as removals.\n\n' \
+              > /tmp/release-notes.md
             cat /tmp/api-changelog.md >> /tmp/release-notes.md
             printf '\n---\n\n' >> /tmp/release-notes.md
             printf '%s' "$CURRENT_NOTES" >> /tmp/release-notes.md
