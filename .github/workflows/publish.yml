@@ -81,9 +81,8 @@ jobs:
       # Delegate semver bump decision to the release-advisor agent.
       # Same agent + same logic used by `make release` locally — keeps
       # automated and human-initiated releases consistent.
-      # Strips -SNAPSHOT, writes the new version into build.gradle, commits and tags.
-      # The resulting commit has exactly one parent so gate-publish returns should_publish=false
-      # and does not trigger another publish cycle.
+      # Updates build.gradle locally (for artifact naming) and pushes only the tag —
+      # no commit to main, since personal repos block bot pushes via branch protection.
       - name: Bump version
         id: bump
         env:
@@ -93,12 +92,15 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          CURRENT=$(grep "^version" build.gradle | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 
+          # Derive current version from the last tag so build.gradle never needs
+          # to be committed back to main (personal repos block bot pushes to main).
           if [ -z "$LAST_TAG" ]; then
-            # First ever release — no commits to analyse, just strip SNAPSHOT
+            # First ever release — fall back to build.gradle
+            CURRENT=$(grep "^version" build.gradle | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
             NEW_VERSION="$CURRENT"
           else
+            CURRENT="${LAST_TAG#v}"
             COMMITS=$(git log "${LAST_TAG}..HEAD" --format="%s")
 
             SYSTEM=$(awk 'BEGIN{n=0} /^---/{n++; next} n>=2{print}' \
@@ -122,11 +124,11 @@ jobs:
             fi
           fi
 
+          # Update build.gradle locally so artifacts are named correctly.
+          # No commit — tag the current HEAD directly.
           sed -i "s/^version = .*/version = '$NEW_VERSION'/" build.gradle
-          git add build.gradle
-          git commit -m "chore(release): v$NEW_VERSION"
           git tag "v$NEW_VERSION"
-          git push origin HEAD:main --tags
+          git push origin "v$NEW_VERSION"
           echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
 
       # Submit the Gradle dependency graph to the GitHub Dependency Submission API.
