@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all compile lint unit-test build blackbox package publish clean run test coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
+.PHONY: all compile lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -129,6 +129,12 @@ sec-scan:
 test:
 	@echo "==> Running unit tests"
 	@$(GRADLEW) test $(GRADLE_QUIET)
+
+# Fast test loop for TDD — skips JaCoCo report generation (saves ~2s per run).
+# Use `make test` for the full run with coverage; use `make test-fast` during active development.
+test-fast:
+	@echo "==> Running tests (no coverage report)"
+	@$(GRADLEW) test -x jacocoTestReport $(GRADLE_QUIET)
 
 # Coverage gate — test must pass first; Gradle skips :test if already up-to-date
 coverage: test
