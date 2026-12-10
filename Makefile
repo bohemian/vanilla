@@ -158,10 +158,11 @@ openapi:
 	@echo "==> Generating OpenAPI spec"
 	@$(GRADLEW) generateOpenApiDocs --no-configuration-cache $(GRADLE_QUIET)
 
-# Generate client JAR from the OpenAPI spec
+# Generate client JAR from the OpenAPI spec.
+# --no-configuration-cache: clientJar depends on generateOpenApiDocs (springdoc forked tasks).
 client-jar: openapi
 	@echo "==> Generating client JAR"
-	@$(GRADLEW) clientJar $(GRADLE_QUIET)
+	@$(GRADLEW) clientJar --no-configuration-cache $(GRADLE_QUIET)
 
 # Generate SBOM (CycloneDX JSON + XML)
 sbom:
