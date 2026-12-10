@@ -279,7 +279,7 @@ dependencies {
     implementation "org.flywaydb:flyway-database-postgresql:11.20.0"
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9"
     // Circuit breaker — core library only; no Spring Boot auto-configuration needed.
-    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.3.0'
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
     // DynamoDB — shared idempotency store for multi-replica deployments.
     // Activated when APP_IDEMPOTENCY_DYNAMODB_TABLE_NAME is set; in-memory store used otherwise.
     implementation platform('software.amazon.awssdk:bom:2.29.0')
