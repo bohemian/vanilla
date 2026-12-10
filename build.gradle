@@ -30,9 +30,11 @@ plugins {
 // and make client-jar (clientJar). On a cold build they take 3-4 minutes of dependency
 // analysis, which causes the springdoc 30-second startup timeout to fail.
 // Restrict CycloneDX tasks to explicit invocation only. Run SBOM with: make sbom
+// Capture at configuration time (not inside onlyIf) so this is configuration-cache compatible.
+def cyclonedxRequested = gradle.startParameter.taskNames.any { n -> n.startsWith('cyclonedx') }
 afterEvaluate {
     tasks.matching { it.name.startsWith('cyclonedx') }.configureEach {
-        onlyIf { gradle.startParameter.taskNames.any { n -> n.startsWith('cyclonedx') } }
+        onlyIf { cyclonedxRequested }
     }
 }
 

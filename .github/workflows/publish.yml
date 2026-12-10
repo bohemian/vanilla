@@ -142,18 +142,32 @@ jobs:
         uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - name: Publish service JAR to GitHub Packages
-        run: make pub-jar
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=${{ steps.bump.outputs.version }}
+          if gh api /repos/bohemian/vanilla/packages/maven/vanilla.vanilla/versions \
+              --jq '.[].name' 2>/dev/null | grep -qx "$VERSION"; then
+            echo "Service JAR $VERSION already published — skipping"
+          else
+            make pub-jar
+          fi
 
       - name: Publish client JAR to GitHub Packages
         # make pub-client depends on client-jar which depends on openapi — all restored
         # FROM-CACHE by gradle/actions/setup-gradle using entries seeded by the package job.
-        run: make pub-client
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=${{ steps.bump.outputs.version }}
+          if gh api /repos/bohemian/vanilla/packages/maven/vanilla.vanilla-client/versions \
+              --jq '.[].name' 2>/dev/null | grep -qx "$VERSION"; then
+            echo "Client JAR $VERSION already published — skipping"
+          else
+            make pub-client
+          fi
 
       - name: Extract version
         id: meta

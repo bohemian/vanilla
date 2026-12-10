@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -67,14 +68,18 @@ public class ExchangeRateService {
     }
     try {
       ExchangeRates rates = circuitBreaker.executeSupplier(() -> fetchRates("USD"));
-      Double rate = rates.rates().get(currency.toUpperCase());
+      Double rate = rates.rates().get(currency.toUpperCase(Locale.ROOT));
       if (rate == null) {
         log.warn("Unknown currency '{}'; returning USD fallback", currency);
         return usdFallback(product);
       }
       double converted = Math.round(usd * rate * 100.0) / 100.0;
       return new ProductPrice(
-          product.getCode(), product.getPriceCents(), currency.toUpperCase(), converted, true);
+          product.getCode(),
+          product.getPriceCents(),
+          currency.toUpperCase(Locale.ROOT),
+          converted,
+          true);
     } catch (CallNotPermittedException e) {
       log.warn("Exchange rate circuit breaker OPEN; returning USD fallback");
       return usdFallback(product);
