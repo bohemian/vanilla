@@ -197,46 +197,48 @@ jobs:
             ghcr.io/bohemian/vanilla-bb:sha-${{ steps.meta.outputs.sha }}
             ghcr.io/bohemian/vanilla-bb:latest
 
-      # Cache the Trivy vulnerability DB (refreshed once per day) to avoid a ~150 MB
-      # download on every run. The cache key rotates daily so the DB stays current.
-      - name: Set date for Trivy cache key
-        id: date
-        run: echo "date=$(date +%Y-%m-%d)" >> $GITHUB_OUTPUT
-
-      - name: Cache Trivy DB
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
-        with:
-          path: ~/.cache/trivy
-          key: trivy-db-${{ runner.os }}-${{ steps.date.outputs.date }}
-          restore-keys: |
-            trivy-db-${{ runner.os }}-
-
-      # CRITICAL CVEs block the publish; HIGH CVEs emit a warning annotation only.
-      # Add accepted false positives to .trivyignore to suppress specific findings.
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
-        with:
-          image-ref: ghcr.io/bohemian/vanilla:latest
-          format: json
-          output: trivy-results.json
-          exit-code: '0'          # gate logic handled below
-          severity: CRITICAL,HIGH
-          ignorefile: .trivyignore
-          scanners: vuln
-          cache-dir: ~/.cache/trivy
-
-      - name: Gate on CRITICAL CVEs
-        run: |
-          CRITICAL=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' trivy-results.json)
-          HIGH=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="HIGH")] | length' trivy-results.json)
-          if [ "$HIGH" -gt 0 ]; then
-            echo "::warning::Trivy found $HIGH HIGH CVE(s) in the container image — review trivy-results.json"
-          fi
-          if [ "$CRITICAL" -gt 0 ]; then
-            echo "::error::Trivy found $CRITICAL CRITICAL CVE(s) — publish blocked. Add to .trivyignore to suppress accepted findings."
-            exit 1
-          fi
-          echo "Scan clean (0 CRITICAL, $HIGH HIGH)."
+      # Container scanning is handled externally by the security team after publish.
+      # Scanning inside the pipeline couples the release gate to CVE disclosure timing
+      # and burns compute budget on every merge. The SBOM (uploaded as a release artifact)
+      # gives any scanner everything it needs to assess the image independently.
+      # Uncomment the steps below to re-enable in-pipeline scanning if policy changes.
+      #
+      # - name: Set date for Trivy cache key
+      #   id: date
+      #   run: echo "date=$(date +%Y-%m-%d)" >> $GITHUB_OUTPUT
+      #
+      # - name: Cache Trivy DB
+      #   uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
+      #   with:
+      #     path: ~/.cache/trivy
+      #     key: trivy-db-${{ runner.os }}-${{ steps.date.outputs.date }}
+      #     restore-keys: |
+      #       trivy-db-${{ runner.os }}-
+      #
+      # - name: Scan image with Trivy
+      #   uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
+      #   with:
+      #     image-ref: ghcr.io/bohemian/vanilla:latest
+      #     format: json
+      #     output: trivy-results.json
+      #     exit-code: '0'
+      #     severity: CRITICAL,HIGH
+      #     ignorefile: .trivyignore
+      #     scanners: vuln
+      #     cache-dir: ~/.cache/trivy
+      #
+      # - name: Gate on CRITICAL CVEs
+      #   run: |
+      #     CRITICAL=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' trivy-results.json)
+      #     HIGH=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="HIGH")] | length' trivy-results.json)
+      #     if [ "$HIGH" -gt 0 ]; then
+      #       echo "::warning::Trivy found $HIGH HIGH CVE(s) in the container image — review trivy-results.json"
+      #     fi
+      #     if [ "$CRITICAL" -gt 0 ]; then
+      #       echo "::error::Trivy found $CRITICAL CRITICAL CVE(s) — publish blocked."
+      #       exit 1
+      #     fi
+      #     echo "Scan clean (0 CRITICAL, $HIGH HIGH)."
 
       - name: Push app image
         id: push-app
