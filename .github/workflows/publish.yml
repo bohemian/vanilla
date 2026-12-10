@@ -15,23 +15,33 @@ permissions:
   attestations: write  # write build provenance attestations
 
 jobs:
-  # Determines whether the push to main was a PR merge (2-parent merge commit)
-  # or a direct push (1-parent commit). Only PR merges should trigger publish.
+  # Determines whether the push to main was a PR merge or a direct push.
+  # Handles both merge commits (2 parents) and squash merges (1 parent associated
+  # with a PR). Only PR merges should trigger publish.
   gate-publish:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 2  # need the parent commit(s) to count them
       - name: Check if PR merge commit
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          parents=$(git log -1 --format="%P" | wc -w | tr -d ' ')
-          echo "should_publish=$([ "$parents" -gt 1 ] && echo true || echo false)" >> $GITHUB_OUTPUT
+          # Merge commits have 2 parents; squash merges have 1 but are
+          # associated with a closed PR — both should trigger publish.
+          parents=$(gh api /repos/${{ github.repository }}/commits/$SHA \
+            --jq '.parents | length')
+          if [ "$parents" -gt 1 ]; then
+            echo "should_publish=true" >> $GITHUB_OUTPUT
+          else
+            # Squash merge: check if this commit is linked to a closed PR
+            pr_count=$(gh api /repos/${{ github.repository }}/commits/$SHA/pulls \
+              --jq '[.[] | select(.state=="closed")] | length' 2>/dev/null || echo 0)
+            echo "should_publish=$([ "$pr_count" -gt 0 ] && echo true || echo false)" >> $GITHUB_OUTPUT
+          fi
 
   publish:
     needs: gate-publish
