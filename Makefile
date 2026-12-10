@@ -151,10 +151,12 @@ bb-test:
 	@echo "==> Running black-box tests"
 	@$(GRADLEW) blackboxTest $(GRADLE_QUIET)
 
-# Generate OpenAPI spec (boots app against H2)
+# Generate OpenAPI spec (boots app against H2).
+# --no-configuration-cache: springdoc's forked-boot tasks are not config-cache compatible;
+# this task starts a full app so there's no meaningful cache benefit anyway.
 openapi:
 	@echo "==> Generating OpenAPI spec"
-	@$(GRADLEW) generateOpenApiDocs $(GRADLE_QUIET)
+	@$(GRADLEW) generateOpenApiDocs --no-configuration-cache $(GRADLE_QUIET)
 
 # Generate client JAR from the OpenAPI spec
 client-jar: openapi
