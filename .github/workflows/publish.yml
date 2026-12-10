@@ -127,8 +127,12 @@ jobs:
           # Update build.gradle locally so artifacts are named correctly.
           # No commit — tag the current HEAD directly.
           sed -i "s/^version = .*/version = '$NEW_VERSION'/" build.gradle
-          git tag "v$NEW_VERSION"
-          git push origin "v$NEW_VERSION"
+          if git ls-remote --tags origin "refs/tags/v$NEW_VERSION" | grep -q "v$NEW_VERSION"; then
+            echo "Tag v$NEW_VERSION already exists (previous partial run) — reusing"
+          else
+            git tag "v$NEW_VERSION"
+            git push origin "v$NEW_VERSION"
+          fi
           echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
 
       # Submit the Gradle dependency graph to the GitHub Dependency Submission API.
