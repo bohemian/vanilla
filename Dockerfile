@@ -8,8 +8,9 @@ FROM eclipse-temurin:25-jre-alpine AS runtime
 
 WORKDIR /app
 
-# curl is required for the compose healthcheck; not present in the base JRE image
-RUN apk add --no-cache curl
+# Upgrade all Alpine packages to pick up latest security patches, then add curl
+# (required for the compose healthcheck; not present in the base JRE image).
+RUN apk upgrade --no-cache && apk add --no-cache curl
 
 # Run as non-root
 RUN addgroup -S app && adduser -S -G app app
