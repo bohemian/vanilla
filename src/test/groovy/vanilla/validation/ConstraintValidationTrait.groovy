@@ -17,7 +17,10 @@ trait ConstraintValidationTrait<A extends Annotation> {
     }
 
     private Object holderFor(String value) {
-        HolderCache.get(resolveAnnotationType()).newInstance(value: value)
+        Class<A> annType = resolveAnnotationType()
+        if (annType == null) throw new IllegalStateException(
+            "${this.class.simpleName} must implement ConstraintValidationTrait with a type parameter")
+        HolderCache.get(annType).newInstance(value: value)
     }
 
     private Class<A> resolveAnnotationType() {
