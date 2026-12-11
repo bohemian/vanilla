@@ -12,13 +12,13 @@ class NameSpec extends Specification implements ConstraintValidationTrait<Name> 
 
         where:
         input        | valid | description
-        'Jo'         | true  | '2 chars — min boundary'
+        'J'          | true  | '1 char — min boundary'
+        'Jo'         | true  | '2 chars'
         'Jane'       | true  | 'simple name'
         'Mary Jane'  | true  | 'space allowed'
         "O'Brien"    | true  | 'apostrophe allowed'
         'hello'      | true  | 'lowercase allowed'
         'Jean-Paul'  | true  | 'hyphen allowed'
-        'J'          | false | '1 char — below min'
         'A' * 21     | false | '21 chars — above max'
         'Mary  Jane' | false | 'double space'
         "O''Brien"   | false | 'double apostrophe'
