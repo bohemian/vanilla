@@ -34,10 +34,12 @@ trait ConstraintValidationTrait<A extends Annotation> {
 
         static Class get(Class annType) {
             cache.computeIfAbsent(annType) { type ->
-                new GroovyClassLoader().parseClass("""
-                    import groovy.transform.Canonical
-                    @Canonical class DynamicHolder { @${type.name} String value }
-                """)
+                new GroovyClassLoader().withCloseable { gcl ->
+                    gcl.parseClass("""
+                        import groovy.transform.Canonical
+                        @Canonical class DynamicHolder { @${type.name} String value }
+                    """)
+                }
             }
         }
     }
