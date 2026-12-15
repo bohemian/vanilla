@@ -1,16 +1,14 @@
-\echo Use "CREATE EXTENSION feistel" to load this file. \quit
-
--- Prerequisite: feistel must be in shared_preload_libraries so the GUC is
--- defined at startup. Add to postgresql.conf before CREATE EXTENSION:
+-- Feistel-network obfuscation of int8.
+-- Requires feistel.so to be installed in $libdir via `make install`
+-- from db/extensions/feistel/ before this migration runs.
 --
---   shared_preload_libraries = 'feistel'
+-- feistel.active_version is a custom GUC defined in the .so, reloaded
+-- across all backends simultaneously via:
 --
--- To cut over to a new version (deployment role / superuser):
---
---   ALTER SYSTEM SET feistel.active_version = 2;
+--   ALTER SYSTEM SET feistel.active_version = N;
 --   SELECT pg_reload_conf();
 --
--- All backends reload simultaneously via SIGHUP with no disconnection.
+-- shared_preload_libraries must include 'feistel' in postgresql.conf.
 
 -- Versioned implementations — IMMUTABLE, never modified once deployed.
 -- Add feistel_2, feistel_3, … alongside new C symbols as versions are introduced.

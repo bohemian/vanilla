@@ -1,3 +1,0 @@
-comment = 'Stable Feistel-network obfuscation for int8'
-default_version = '1.0'
-relocatable = true
