@@ -453,3 +453,25 @@ publishing {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Feistel PostgreSQL extension — C++ compilation
+// ---------------------------------------------------------------------------
+// Requires pg_config and a C++ compiler (i.e. PostgreSQL dev headers installed).
+// Not wired into the main build lifecycle — pg_config is not available in all
+// environments (CI builds the .so inside the Docker image instead).
+//
+// Usage:
+//   ./gradlew compileFeistelExtension          # compiles feistel.so locally
+//   sudo cp src/main/db/extensions/feistel/feistel.so $(pg_config --pkglibdir)/
+tasks.register('compileFeistelExtension', Exec) {
+    group = 'build'
+    description = 'Compiles the feistel PostgreSQL extension (.so) using pg_config + make'
+    workingDir = layout.projectDirectory.dir('src/main/db/extensions/feistel')
+    commandLine 'make', 'feistel.so'
+    inputs.files(
+        layout.projectDirectory.file('src/main/db/extensions/feistel/feistel.cpp'),
+        layout.projectDirectory.file('src/main/db/extensions/feistel/Makefile')
+    )
+    outputs.file(layout.projectDirectory.file('src/main/db/extensions/feistel/feistel.so'))
+}

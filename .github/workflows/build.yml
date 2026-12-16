@@ -208,14 +208,14 @@ jobs:
           # Stash infrastructure files needed to run the new migrations
           # (custom postgres image and compose changes travel with the migrations)
           mkdir -p /tmp/feistel-ext
-          cp -r db/extensions/feistel/ /tmp/feistel-ext/
+          cp -r src/main/db/extensions/feistel/ /tmp/feistel-ext/
           cp compose.yml /tmp/compose.yml
           # Switch the working tree to main branch code
           git checkout "origin/$BASE" -- .
           # Overlay the new migration files and infrastructure onto the main branch working tree
           cp /tmp/*.sql src/main/resources/db/migration/
-          mkdir -p db/extensions/feistel
-          cp -r /tmp/feistel-ext/feistel/. db/extensions/feistel/
+          mkdir -p src/main/db/extensions/feistel
+          cp -r /tmp/feistel-ext/feistel/. src/main/db/extensions/feistel/
           cp /tmp/compose.yml compose.yml
 
       - name: Compile

@@ -21,9 +21,9 @@ abstract class AbstractIntegrationSpec extends Specification {
     static PostgreSQLContainer postgres = new PostgreSQLContainer(
             DockerImageName.parse(
                     new ImageFromDockerfile("vanilla/postgres-feistel", false)
-                            .withFileFromPath("Dockerfile", Path.of("db/extensions/feistel/Dockerfile"))
-                            .withFileFromPath("feistel.cpp", Path.of("db/extensions/feistel/feistel.cpp"))
-                            .withFileFromPath("Makefile", Path.of("db/extensions/feistel/Makefile"))
+                            .withFileFromPath("Dockerfile", Path.of("src/main/db/extensions/feistel/Dockerfile"))
+                            .withFileFromPath("feistel.cpp", Path.of("src/main/db/extensions/feistel/feistel.cpp"))
+                            .withFileFromPath("Makefile", Path.of("src/main/db/extensions/feistel/Makefile"))
                             .get())
                     .asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("testdb")
