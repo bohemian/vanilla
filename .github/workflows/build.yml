@@ -135,9 +135,11 @@ jobs:
 
       - name: Assemble
         # Build the JAR from source, then build the Docker image — no artifact downloads.
+        # Also build the feistel postgres image so compose up --no-build can find it.
         run: |
           make assemble
           docker build -t vanilla:blackbox .
+          docker compose build postgres
 
       - name: Start services
         run: VANILLA_IMAGE=vanilla:blackbox docker compose up --no-build --wait --wait-timeout 210
@@ -211,10 +213,12 @@ jobs:
       - name: Compile
         if: steps.check.outputs.found == 'true'
         # chmod needed: git checkout origin/main -- . resets file modes
+        # Also build the feistel postgres image so compose up --no-build can find it.
         run: |
           chmod +x gradlew
           make assemble
           docker build -t vanilla:compat .
+          docker compose build postgres
 
       - name: Start services
         if: steps.check.outputs.found == 'true'
