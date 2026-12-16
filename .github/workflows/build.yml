@@ -135,9 +135,11 @@ jobs:
 
       - name: Assemble
         # Build the JAR from source, then build the Docker image — no artifact downloads.
+        # Also build the feistel postgres image so compose up --no-build can find it.
         run: |
           make assemble
           docker build -t vanilla:blackbox .
+          docker compose build postgres
 
       - name: Start services
         run: VANILLA_IMAGE=vanilla:blackbox docker compose up --no-build --wait --wait-timeout 210
@@ -203,18 +205,28 @@ jobs:
           git diff "origin/$BASE"..HEAD --name-only --diff-filter=A \
             -- 'src/main/resources/db/migration/*.sql' \
             | xargs -I{} cp {} /tmp/
+          # Stash infrastructure files needed to run the new migrations
+          # (custom postgres image and compose changes travel with the migrations)
+          mkdir -p /tmp/feistel-ext
+          cp -r db/extensions/feistel/ /tmp/feistel-ext/
+          cp compose.yml /tmp/compose.yml
           # Switch the working tree to main branch code
           git checkout "origin/$BASE" -- .
-          # Overlay the new migration files onto the main branch working tree
+          # Overlay the new migration files and infrastructure onto the main branch working tree
           cp /tmp/*.sql src/main/resources/db/migration/
+          mkdir -p db/extensions/feistel
+          cp -r /tmp/feistel-ext/feistel/. db/extensions/feistel/
+          cp /tmp/compose.yml compose.yml
 
       - name: Compile
         if: steps.check.outputs.found == 'true'
         # chmod needed: git checkout origin/main -- . resets file modes
+        # Also build the feistel postgres image so compose up --no-build can find it.
         run: |
           chmod +x gradlew
           make assemble
           docker build -t vanilla:compat .
+          docker compose build postgres
 
       - name: Start services
         if: steps.check.outputs.found == 'true'

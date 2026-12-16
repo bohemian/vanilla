@@ -9,7 +9,10 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: db/extensions/feistel
+      dockerfile: Dockerfile
+    image: vanilla/postgres-feistel:local
     environment:
       POSTGRES_USER: vanilla
       POSTGRES_PASSWORD: vanilla

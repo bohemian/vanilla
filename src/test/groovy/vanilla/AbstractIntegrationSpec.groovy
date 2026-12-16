@@ -5,8 +5,12 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.test.context.ActiveProfiles
 import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.images.builder.ImageFromDockerfile
+import org.testcontainers.utility.DockerImageName
 import spock.lang.Shared
 import spock.lang.Specification
+
+import java.nio.file.Path
 
 @SpringBootTest(classes = Application, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -14,7 +18,14 @@ abstract class AbstractIntegrationSpec extends Specification {
 
     @Shared
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer(
+            DockerImageName.parse(
+                    new ImageFromDockerfile("vanilla/postgres-feistel", false)
+                            .withFileFromPath("Dockerfile", Path.of("db/extensions/feistel/Dockerfile"))
+                            .withFileFromPath("feistel.cpp", Path.of("db/extensions/feistel/feistel.cpp"))
+                            .withFileFromPath("Makefile", Path.of("db/extensions/feistel/Makefile"))
+                            .get())
+                    .asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("testdb")
             .withUsername("testuser")
             .withPassword("testpass")
