@@ -10,7 +10,7 @@
 services:
   postgres:
     build:
-      context: db/extensions/feistel
+      context: src/main/db/extensions/feistel
       dockerfile: Dockerfile
     image: vanilla/postgres-feistel:local
     environment:

@@ -1,5 +1,7 @@
 # vanilla
 
+A simple example service with usage examples of various aspects needed in a typical microservice demonstrating best practice, lean code, etc. 
+
 Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lombok, full CI/CD pipeline.
 
 [![Build pipeline](doc/build.svg)](doc/build.svg)
