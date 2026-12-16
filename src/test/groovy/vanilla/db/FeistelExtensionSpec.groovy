@@ -31,8 +31,11 @@ class FeistelExtensionSpec extends AbstractIntegrationSpec {
     def "feistel obfuscates: output differs from input"() {
         // Verifies the function is not an identity — it actually transforms values.
         // A fixed point (feistel(x) == x) would indicate a broken implementation.
+        given:
+        Long result = jdbcTemplate.queryForObject("SELECT feistel(?)", Long, 42L)
+
         expect:
-        jdbcTemplate.queryForObject("SELECT feistel(?)", Long, 42L) != 42L
+        result != null && result != 42L
     }
 
     def "feistel_1 matches feistel when active version is 1"() {
