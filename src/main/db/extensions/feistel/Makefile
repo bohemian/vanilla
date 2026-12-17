@@ -1,3 +1,8 @@
+# This Makefile exists because PGXS (PostgreSQL Extension Build System) requires the
+# extension Makefile to live alongside the source files it compiles — PGXS sets up
+# include paths, compiler flags, and install targets relative to its own location.
+# From the project root, use `make feistel-extension` to compile the extension.
+
 MODULE_big = feistel
 OBJS       = feistel.o
 

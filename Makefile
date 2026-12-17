@@ -9,7 +9,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 KEEP_DAYS ?= 1
 VERSION ?= local
 
-.PHONY: all compile lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
+.PHONY: all compile feistel-extension lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -182,6 +182,11 @@ pub-client: client-jar
 	@GITHUB_ACTOR=$${GITHUB_ACTOR:-$$(gh api user -q .login)} \
 	 GITHUB_TOKEN=$${GITHUB_TOKEN:-$$(gh auth token)} \
 	 $(GRADLEW) publishClientPublicationToGitHubPackagesRepository $(GRADLE_QUIET)
+
+# Compile the Feistel PostgreSQL extension (.so) via PGXS.
+# PGXS requires its own Makefile alongside the source; this target delegates to it.
+feistel-extension:
+	$(MAKE) -C src/main/db/extensions/feistel feistel.so
 
 # Compile main source set — required by targets that analyse or run bytecode.
 compile:
