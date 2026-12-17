@@ -318,6 +318,13 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build Feistel extension
+        # Installs PostgreSQL 16 dev headers so PGXS can compile feistel.so for Linux/amd64.
+        # The resulting binary matches the postgres:16 image used in production.
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql-server-dev-16
+          make feistel-extension
+
       - name: Install oasdiff
         run: curl -sSfL https://raw.githubusercontent.com/tufin/oasdiff/main/install.sh | sh -s -- -b /usr/local/bin
 
@@ -340,7 +347,8 @@ jobs:
             "build/docs/openapi/openapi.json#openapi.json" \
             "build/reports/bom.json#sbom.json" \
             "build/reports/bom.xml#sbom.xml" \
-            "build/reports/jacoco/test/jacocoTestReport.xml#coverage.xml"
+            "build/reports/jacoco/test/jacocoTestReport.xml#coverage.xml" \
+            "src/main/db/extensions/feistel/feistel.so#feistel.so"
 
           # Prepend API changes section if the spec changed
           if [ -s /tmp/api-changelog.md ]; then

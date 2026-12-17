@@ -123,6 +123,11 @@ jobs:
           docker push ghcr.io/bohemian/vanilla:${{ steps.meta.outputs.version }}
           docker push ghcr.io/bohemian/vanilla:latest
 
+      - name: Build Feistel extension
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql-server-dev-16
+          make feistel-extension
+
       - name: Install oasdiff
         run: curl -sSfL https://raw.githubusercontent.com/tufin/oasdiff/main/install.sh | sh -s -- -b /usr/local/bin
 
@@ -142,7 +147,8 @@ jobs:
           gh release create "$TAG" \
             --title "$TAG" \
             --generate-notes \
-            "build/docs/openapi/openapi.json#openapi.json"
+            "build/docs/openapi/openapi.json#openapi.json" \
+            "src/main/db/extensions/feistel/feistel.so#feistel.so"
 
           # Prepend API changes section if the spec changed
           if [ -s /tmp/api-changelog.md ]; then

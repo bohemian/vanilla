@@ -212,9 +212,10 @@ unit-test: compile
 # Full local pipeline — runs everything through package; prerequisites handle the rest.
 build: package
 
-# Package distributable artefacts: OpenAPI spec, client JAR, SBOM.
+# Package distributable artefacts: OpenAPI spec, client JAR, SBOM, Feistel extension.
 # artefacts/ contains everything needed for a release.
 package: blackbox
+	$(MAKE) feistel-extension
 	$(MAKE) openapi
 	$(MAKE) client-jar
 	$(MAKE) sbom
@@ -226,6 +227,7 @@ package: blackbox
 	@cp build/reports/cyclonedx-direct/bom.json artefacts/sbom.json
 	@cp build/reports/cyclonedx-direct/bom.xml artefacts/sbom.xml
 	@cp build/reports/jacoco/test/jacocoTestReport.xml artefacts/coverage.xml
+	@cp src/main/db/extensions/feistel/feistel.so artefacts/feistel.so
 	@echo "==> artefacts/ ready: $$(ls artefacts/ | tr '\n' ' ')"
 
 # Publish all artefacts to GitHub Packages + GHCR and create a GitHub release.
@@ -262,7 +264,8 @@ publish: package
 	   "artefacts/openapi.json#openapi.json" \
 	   "artefacts/sbom.json#sbom.json" \
 	   "artefacts/sbom.xml#sbom.xml" \
-	   "artefacts/coverage.xml#coverage.xml"
+	   "artefacts/coverage.xml#coverage.xml" \
+	   "artefacts/feistel.so#feistel.so"
 
 clean:
 	@echo "==> Cleaning build outputs"
