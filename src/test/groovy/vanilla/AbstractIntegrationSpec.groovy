@@ -31,6 +31,7 @@ abstract class AbstractIntegrationSpec extends Specification {
             .withPassword("testpass")
             .withReuse(true)  // reuse container across test runs on this machine
             .withCreateContainerCmdModifier({ cmd ->
+                cmd.withName("vanilla-postgres-test")
                 cmd.hostConfig.withMemory(256 * 1024 * 1024L)  // cap Postgres at 256 MB
             })
 
