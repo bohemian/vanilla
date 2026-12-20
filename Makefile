@@ -129,6 +129,8 @@ sec-scan:
 test:
 	@echo "==> Running unit tests"
 	@$(GRADLEW) test $(GRADLE_QUIET)
+	@docker stop vanilla-postgres-test 2>/dev/null || true
+	@docker rm   vanilla-postgres-test 2>/dev/null || true
 
 # Fast test loop for TDD — skips JaCoCo report generation (saves ~2s per run).
 # Use `make test` for the full run with coverage; use `make test-fast` during active development.
