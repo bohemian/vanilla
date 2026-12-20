@@ -8,6 +8,7 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 # Target-specific defaults
 KEEP_DAYS ?= 1
 VERSION ?= local
+KEEP_CONTAINERS ?= false   # set to true to leave Docker containers running after tests: make test KEEP_CONTAINERS=true
 
 .PHONY: all compile feistel-extension lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
 
@@ -129,8 +130,10 @@ sec-scan:
 test:
 	@echo "==> Running unit tests"
 	@$(GRADLEW) test $(GRADLE_QUIET)
-	@docker stop vanilla-postgres-test 2>/dev/null || true
-	@docker rm   vanilla-postgres-test 2>/dev/null || true
+	@if [ "$(KEEP_CONTAINERS)" != "true" ]; then \
+	    docker stop vanilla-postgres-test 2>/dev/null || true; \
+	    docker rm   vanilla-postgres-test 2>/dev/null || true; \
+	fi
 
 # Fast test loop for TDD — skips JaCoCo report generation (saves ~2s per run).
 # Use `make test` for the full run with coverage; use `make test-fast` during active development.
