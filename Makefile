@@ -8,9 +8,8 @@ GRADLE_QUIET = 2>&1 | grep -Ev "^To honour the JVM|^Daemon will be stopped|\[Inc
 # Target-specific defaults
 KEEP_DAYS ?= 1
 VERSION ?= local
-KEEP_CONTAINERS ?= false   # set to true to leave Docker containers running after tests: make test KEEP_CONTAINERS=true
 
-.PHONY: all compile feistel-extension lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog
+.PHONY: all compile feistel-extension lint unit-test build blackbox package publish clean run test test-fast coverage assemble static-analysis k8slint bb-test sec-scan openapi client-jar sbom pub-jar pub-client format review hooks audit mutate clean-gh-runs deploy setup branch release changelog keep-containers-true keep-containers-false
 
 # Ensure a brew-installable tool is present; installs it automatically if missing.
 # Usage: $(call ensure-brew,executable,brew-package)
@@ -127,10 +126,20 @@ sec-scan:
 	$(call ensure-brew,gitleaks,gitleaks)
 	@gitleaks detect --source . --verbose
 
+# Leave Docker containers running after tests (useful during active development).
+# State persists until explicitly toggled off.
+keep-containers-true:
+	@touch .keep-containers
+	@echo "Containers will be kept running after test runs (make keep-containers-false to revert)."
+
+keep-containers-false:
+	@rm -f .keep-containers
+	@echo "Containers will be stopped after test runs."
+
 test:
 	@echo "==> Running unit tests"
 	@$(GRADLEW) test $(GRADLE_QUIET)
-	@if [ "$(KEEP_CONTAINERS)" != "true" ]; then \
+	@if [ ! -f .keep-containers ]; then \
 	    docker stop vanilla-postgres-test 2>/dev/null || true; \
 	    docker rm   vanilla-postgres-test 2>/dev/null || true; \
 	fi
