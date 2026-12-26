@@ -275,7 +275,7 @@ dependencies {
     implementation "org.springframework.boot:spring-boot-starter-jdbc:$springVersion"
     implementation "org.springframework.boot:spring-boot-autoconfigure:$springVersion"
     implementation "org.postgresql:postgresql:$postgresqlDriverVersion"
-    implementation "org.flywaydb:flyway-core:11.20.0"
+    implementation "org.flywaydb:flyway-core:13.13.0"
     implementation "org.flywaydb:flyway-database-postgresql:11.20.0"
     implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9"
     // Circuit breaker — core library only; no Spring Boot auto-configuration needed.
