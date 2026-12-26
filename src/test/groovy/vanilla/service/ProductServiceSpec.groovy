@@ -1,5 +1,6 @@
 package vanilla.service
 
+import org.springframework.context.ApplicationEventPublisher
 import spock.lang.Specification
 import vanilla.entity.Product
 import vanilla.repository.ProductRepository
@@ -7,7 +8,8 @@ import vanilla.repository.ProductRepository
 class ProductServiceSpec extends Specification {
 
     def productRepository = Mock(ProductRepository)
-    def service = new ProductService(productRepository, Optional.empty(), Optional.empty())
+    def eventPublisher = Mock(ApplicationEventPublisher)
+    def service = new ProductService(productRepository, Optional.empty(), eventPublisher, Optional.empty())
 
     def "getActiveProductCodes returns codes for products at or below max price"() {
         given:

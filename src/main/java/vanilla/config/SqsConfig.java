@@ -4,6 +4,7 @@ import java.net.URI;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -12,9 +13,8 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.SqsClientBuilder;
-import vanilla.cache.ProductPriceCacheService;
 import vanilla.messaging.PriceChangeListener;
-import vanilla.messaging.PriceChangePublisher;
+import vanilla.messaging.SqsPublisher;
 
 /**
  * Wires SQS-backed price change eventing when {@code app.messaging.sqs.queue-url} is set.
@@ -48,19 +48,18 @@ public class SqsConfig {
   }
 
   @Bean
-  public PriceChangePublisher priceChangePublisher(
+  public SqsPublisher sqsPublisher(
       SqsClient sqsClient, @Value("${app.messaging.sqs.queue-url}") String queueUrl) {
-    log.info("Price change publisher: SQS queue {}", queueUrl);
-    return new PriceChangePublisher(sqsClient, queueUrl);
+    log.info("SQS publisher: queue {}", queueUrl);
+    return new SqsPublisher(sqsClient, queueUrl);
   }
 
   @Bean
-  @ConditionalOnProperty("app.cache.redis.host")
   public PriceChangeListener priceChangeListener(
       SqsClient sqsClient,
       @Value("${app.messaging.sqs.queue-url}") String queueUrl,
-      ProductPriceCacheService priceCache) {
+      ApplicationEventPublisher eventPublisher) {
     log.info("Price change listener: polling SQS queue {}", queueUrl);
-    return new PriceChangeListener(sqsClient, queueUrl, priceCache);
+    return new PriceChangeListener(sqsClient, queueUrl, eventPublisher);
   }
 }

@@ -3,11 +3,14 @@ package vanilla.service;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.entity.Product;
-import vanilla.messaging.PriceChangePublisher;
+import vanilla.messaging.PriceChangeEvent;
+import vanilla.messaging.PriceEvictEvent;
+import vanilla.messaging.SqsPublisher;
 import vanilla.repository.ProductRepository;
 
 @Service
@@ -15,15 +18,18 @@ public class ProductService {
 
   private final ProductRepository productRepository;
   private final Optional<ProductPriceCacheService> priceCache;
-  private final Optional<PriceChangePublisher> priceChangePublisher;
+  private final ApplicationEventPublisher eventPublisher;
+  private final Optional<SqsPublisher> sqsPublisher;
 
   public ProductService(
       ProductRepository productRepository,
       Optional<ProductPriceCacheService> priceCache,
-      Optional<PriceChangePublisher> priceChangePublisher) {
+      ApplicationEventPublisher eventPublisher,
+      Optional<SqsPublisher> sqsPublisher) {
     this.productRepository = productRepository;
     this.priceCache = priceCache;
-    this.priceChangePublisher = priceChangePublisher;
+    this.eventPublisher = eventPublisher;
+    this.sqsPublisher = sqsPublisher;
   }
 
   @Transactional(readOnly = true)
@@ -68,8 +74,7 @@ public class ProductService {
     product.setName(name);
     product.setPriceCents(priceCents);
     Product saved = productRepository.save(product);
-    priceCache.ifPresent(c -> c.setPrice(code, priceCents));
-    priceChangePublisher.ifPresent(p -> p.publish(code, priceCents));
+    publishPriceChange(code, priceCents);
     return saved;
   }
 
@@ -85,8 +90,7 @@ public class ProductService {
                   return productRepository.save(p);
                 });
     if (updated.isPresent()) {
-      priceCache.ifPresent(c -> c.setPrice(code, priceCents));
-      priceChangePublisher.ifPresent(p -> p.publish(code, priceCents));
+      publishPriceChange(code, priceCents);
     }
     return updated;
   }
@@ -96,8 +100,14 @@ public class ProductService {
     productRepository.deleteHistoryByProductCode(code);
     boolean deleted = productRepository.deleteByCodeNative(code) > 0;
     if (deleted) {
-      priceCache.ifPresent(c -> c.evict(code));
+      eventPublisher.publishEvent(new PriceEvictEvent(code));
     }
     return deleted;
+  }
+
+  private void publishPriceChange(String code, int priceCents) {
+    PriceChangeEvent event = new PriceChangeEvent(code, priceCents);
+    eventPublisher.publishEvent(event);
+    sqsPublisher.ifPresent(p -> p.publish(event));
   }
 }

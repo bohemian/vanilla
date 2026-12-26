@@ -2,15 +2,16 @@ package vanilla.cache
 
 import org.springframework.beans.factory.annotation.Autowired
 import vanilla.AbstractCacheIntegrationSpec
+import vanilla.messaging.PriceChangeEvent
 import vanilla.messaging.PriceChangeListener
-import vanilla.messaging.PriceChangePublisher
+import vanilla.messaging.SqsPublisher
 import vanilla.service.ProductService
 
 class ProductPriceCacheSpec extends AbstractCacheIntegrationSpec {
 
     @Autowired ProductService productService
     @Autowired ProductPriceCacheService priceCache
-    @Autowired PriceChangePublisher priceChangePublisher
+    @Autowired SqsPublisher sqsPublisher
     @Autowired PriceChangeListener priceChangeListener
 
     def setup() {
@@ -89,19 +90,17 @@ class ProductPriceCacheSpec extends AbstractCacheIntegrationSpec {
     }
 
     // -------------------------------------------------------------------------
-    // SQS → Cache round-trip tests
+    // SQS → Spring event → cache round-trip tests
     // -------------------------------------------------------------------------
 
-    def "updateProduct publishes a price change event to SQS"() {
+    def "updateProduct publishes a price change event to SQS; listener replays it into the cache"() {
         given:
         productService.createProduct('SQS-W1', 'SQS Widget', 100)
-        priceCache.evict('SQS-W1') // clear so we can confirm the SQS consumer updates it
+        priceCache.evict('SQS-W1') // simulate a second pod with cold cache
 
         when:
         productService.updateProduct('SQS-W1', 'SQS Widget', 300)
-        // The updateProduct call already wrote to cache directly.
-        // Now simulate a second pod consuming the SQS event by clearing the cache
-        // and replaying it through the listener.
+        // Clear local cache to show the update arrives via the SQS → event path, not direct write.
         priceCache.evict('SQS-W1')
         priceChangeListener.poll()
 
@@ -112,12 +111,12 @@ class ProductPriceCacheSpec extends AbstractCacheIntegrationSpec {
         productService.deleteProduct('SQS-W1')
     }
 
-    def "PriceChangePublisher + PriceChangeListener round-trip updates the cache"() {
+    def "SqsPublisher + PriceChangeListener round-trip: message on queue updates the cache via @EventListener"() {
         given:
         priceCache.evict('SQS-W1')
 
         when:
-        priceChangePublisher.publish('SQS-W1', 888)
+        sqsPublisher.publish(new PriceChangeEvent('SQS-W1', 888))
         priceChangeListener.poll()
 
         then:
