@@ -41,6 +41,13 @@ server:
 spring:
   application:
     name: vanilla  # included in every structured log line as the "service" / "app" field
+  autoconfigure:
+    exclude:
+      # spring-data-redis on the classpath would otherwise trigger RedisAutoConfiguration,
+      # which attempts a localhost:6379 connection even when no Redis host is configured.
+      # CacheConfig creates its own LettuceConnectionFactory only when app.cache.redis.host is set.
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   jackson:
     deserialization:
       fail-on-unknown-properties: false  # adding fields to inbound payloads is non-breaking

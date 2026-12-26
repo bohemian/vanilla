@@ -7,7 +7,7 @@ import vanilla.repository.ProductRepository
 class ProductServiceSpec extends Specification {
 
     def productRepository = Mock(ProductRepository)
-    def service = new ProductService(productRepository)
+    def service = new ProductService(productRepository, Optional.empty(), Optional.empty())
 
     def "getActiveProductCodes returns codes for products at or below max price"() {
         given:

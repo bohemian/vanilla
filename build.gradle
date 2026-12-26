@@ -284,6 +284,13 @@ dependencies {
     // Activated when APP_IDEMPOTENCY_DYNAMODB_TABLE_NAME is set; in-memory store used otherwise.
     implementation platform('software.amazon.awssdk:bom:2.29.0')
     implementation 'software.amazon.awssdk:dynamodb'
+    // SQS — price change event bus. Activated when APP_MESSAGING_SQS_QUEUE_URL is set.
+    implementation 'software.amazon.awssdk:sqs'
+    // Valkey/ElastiCache price cache. Activated when APP_CACHE_REDIS_HOST is set.
+    // Not using spring-boot-starter-data-redis to avoid automatic RedisAutoConfiguration;
+    // CacheConfig wires the connection factory manually when the host property is present.
+    implementation 'org.springframework.data:spring-data-redis'
+    implementation 'io.lettuce:lettuce-core'
 
     testImplementation platform("org.spockframework:spock-bom:$spockVersion")
     testImplementation "org.spockframework:spock-core:$spockVersion"
@@ -298,6 +305,7 @@ dependencies {
     testImplementation "org.testcontainers:postgresql:1.21.4"
     testImplementation "org.testcontainers:spock:1.20.1"
     testImplementation "org.testcontainers:jdbc:1.21.4"
+    testImplementation "org.testcontainers:localstack:1.21.4"
     testImplementation "com.tngtech.archunit:archunit:1.3.0"
 //    testImplementation(libs.mockito)
 //    mockitoAgent(libs.mockito) {
