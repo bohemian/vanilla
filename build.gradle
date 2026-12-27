@@ -4,7 +4,7 @@ plugins {
     id 'jacoco'
     id 'pmd'
     id 'maven-publish'
-    id 'org.springframework.boot' version '4.0.1'
+    id 'org.springframework.boot' version '4.0.6'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'com.diffplug.spotless' version '7.0.3'
     id 'com.github.spotbugs' version '6.1.11'
@@ -24,6 +24,17 @@ plugins {
     // Run with: make audit  (slow on first run — downloads NVD data)
     id 'org.owasp.dependencycheck' version '12.1.3'
 }
+
+// Pin transitive dependency versions to fix critical CVEs not yet resolved by the
+// Spring Boot BOM at the current version. Remove each line once the Boot BOM
+// ships a version at or above the pinned value.
+ext['tomcat.version']           = '11.0.29'      // CVE RewriteValve, auth bypass, header validation
+ext['spring-framework.version'] = '7.0.9'        // CVE SSE stream corruption, XsltView path traversal
+ext['freemarker.version']       = '2.3.35'       // CVE path-traversal in template loading
+ext['netty.version']            = '4.2.17.Final' // CVE SNI routing bypass
+ext['httpclient5.version']      = '5.6.4'        // CVE hostname verification bypass
+ext['commons-text.version']     = '1.13.1'       // CVE-2022-42889 expression injection (StringSubstitutor)
+ext['bouncycastle.version']     = '1.85'         // CVE name constraints bypass + GOST keystream reuse
 
 // CycloneDX 3.x auto-wires cyclonedxBom/cyclonedxDirectBom into assemble, so they run
 // during any task that depends on assemble — including make openapi (generateOpenApiDocs)
