@@ -83,12 +83,11 @@ public class ProductService {
     Optional<Product> updated =
         productRepository
             .findByCode(code)
-            .map(
-                p -> {
-                  p.setName(name);
-                  p.setPriceCents(priceCents);
-                  return productRepository.save(p);
-                });
+            .map(p -> {
+              p.setName(name);
+              p.setPriceCents(priceCents);
+              return productRepository.save(p);
+            });
     if (updated.isPresent()) {
       publishPriceChange(code, priceCents);
     }
