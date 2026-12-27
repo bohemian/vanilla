@@ -12,23 +12,23 @@ import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 
 /**
- * Base class for SQS-to-Spring-event bridges.
+ * Base class for message-queue-to-Spring-event bridges.
  *
  * <p>Handles all transport concerns — polling, deserialisation, acknowledgement, and error logging
  * — and publishes each successfully parsed message as a Spring application event. Business logic
  * lives in a {@code @EventListener} (or {@code @TransactionalEventListener}) method elsewhere,
- * completely decoupled from SQS.
+ * completely decoupled from the underlying transport.
  *
- * <h3>Adding a new SQS consumer</h3>
+ * <h3>Adding a new listener</h3>
  *
  * <ol>
  *   <li>Define a record for the message payload (e.g. {@code record StockUpdateEvent(String sku,
  *       int qty) {}}).
  *   <li>Extend this class, declare the payload type, and register as a {@code @Bean}:
  *       <pre>{@code
- * public class StockUpdateListener extends AbstractSqsListener<StockUpdateEvent> {
- *   public StockUpdateListener(SqsClient sqs, String queueUrl, ApplicationEventPublisher pub) {
- *     super(sqs, queueUrl, pub);
+ * public class StockUpdateListener extends AbstractListener<StockUpdateEvent> {
+ *   public StockUpdateListener(SqsClient client, String destination, ApplicationEventPublisher pub) {
+ *     super(client, destination, pub);
  *   }
  *   @Override protected Class<StockUpdateEvent> eventType() { return StockUpdateEvent.class; }
  * }
@@ -38,21 +38,21 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
  * </ol>
  */
 @Slf4j
-public abstract class AbstractSqsListener<E> {
+public abstract class AbstractListener<E> {
 
-  private final SqsClient sqsClient;
-  private final String queueUrl;
+  private final SqsClient client;
+  private final String destination;
   private final ApplicationEventPublisher eventPublisher;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
-  protected AbstractSqsListener(
-      SqsClient sqsClient, String queueUrl, ApplicationEventPublisher eventPublisher) {
-    this.sqsClient = sqsClient;
-    this.queueUrl = queueUrl;
+  protected AbstractListener(
+      SqsClient client, String destination, ApplicationEventPublisher eventPublisher) {
+    this.client = client;
+    this.destination = destination;
     this.eventPublisher = eventPublisher;
   }
 
-  /** The payload type to deserialise each SQS message body into. */
+  /** The payload type to deserialise each message body into. */
   protected abstract Class<E> eventType();
 
   /**
@@ -64,10 +64,10 @@ public abstract class AbstractSqsListener<E> {
   public void poll() {
     try {
       List<Message> messages =
-          sqsClient
+          client
               .receiveMessage(
                   ReceiveMessageRequest.builder()
-                      .queueUrl(queueUrl)
+                      .queueUrl(destination)
                       .maxNumberOfMessages(10)
                       .waitTimeSeconds(0)
                       .build())
@@ -77,7 +77,7 @@ public abstract class AbstractSqsListener<E> {
         processMessage(message);
       }
     } catch (Exception e) {
-      log.error("SQS poll failed on {}: {}", queueUrl, e.getMessage());
+      log.error("Poll failed on {}: {}", destination, e.getMessage());
     }
   }
 
@@ -85,14 +85,14 @@ public abstract class AbstractSqsListener<E> {
     try {
       E event = objectMapper.readValue(message.body(), eventType());
       eventPublisher.publishEvent(event);
-      sqsClient.deleteMessage(
+      client.deleteMessage(
           DeleteMessageRequest.builder()
-              .queueUrl(queueUrl)
+              .queueUrl(destination)
               .receiptHandle(message.receiptHandle())
               .build());
-      log.debug("Processed SQS message {} as {}", message.messageId(), eventType().getSimpleName());
+      log.debug("Processed message {} as {}", message.messageId(), eventType().getSimpleName());
     } catch (Exception e) {
-      log.error("Failed to process SQS message '{}': {}", message.messageId(), e.getMessage());
+      log.error("Failed to process message '{}': {}", message.messageId(), e.getMessage());
     }
   }
 }

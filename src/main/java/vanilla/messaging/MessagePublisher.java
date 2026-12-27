@@ -7,27 +7,27 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 /**
- * Generic SQS publisher. Serialises any object as JSON and sends it to the configured queue.
+ * Serialises any object as JSON and sends it to the configured SQS queue.
  *
- * <p>Failures are logged and swallowed so callers are not affected by transient SQS unavailability.
+ * <p>Failures are logged and swallowed so callers are not affected by transient unavailability.
  */
 @Slf4j
-public class SqsPublisher {
+public class MessagePublisher {
 
-  private final SqsClient sqsClient;
-  private final String queueUrl;
+  private final SqsClient client;
+  private final String destination;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
-  public SqsPublisher(SqsClient sqsClient, String queueUrl) {
-    this.sqsClient = sqsClient;
-    this.queueUrl = queueUrl;
+  public MessagePublisher(SqsClient client, String destination) {
+    this.client = client;
+    this.destination = destination;
   }
 
   public void publish(Object event) {
     try {
       String body = objectMapper.writeValueAsString(event);
-      sqsClient.sendMessage(
-          SendMessageRequest.builder().queueUrl(queueUrl).messageBody(body).build());
+      client.sendMessage(
+          SendMessageRequest.builder().queueUrl(destination).messageBody(body).build());
       log.debug("Published {} to SQS", event.getClass().getSimpleName());
     } catch (JsonProcessingException e) {
       log.error(

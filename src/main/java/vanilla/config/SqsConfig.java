@@ -13,8 +13,8 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.SqsClientBuilder;
+import vanilla.messaging.MessagePublisher;
 import vanilla.messaging.PriceChangeListener;
-import vanilla.messaging.SqsPublisher;
 
 /**
  * Wires SQS-backed price change eventing when {@code app.messaging.sqs.queue-url} is set.
@@ -48,10 +48,10 @@ public class SqsConfig {
   }
 
   @Bean
-  public SqsPublisher sqsPublisher(
+  public MessagePublisher messagePublisher(
       SqsClient sqsClient, @Value("${app.messaging.sqs.queue-url}") String queueUrl) {
     log.info("SQS publisher: queue {}", queueUrl);
-    return new SqsPublisher(sqsClient, queueUrl);
+    return new MessagePublisher(sqsClient, queueUrl);
   }
 
   @Bean

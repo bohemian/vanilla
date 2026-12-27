@@ -4,14 +4,14 @@ import org.springframework.beans.factory.annotation.Autowired
 import vanilla.AbstractCacheIntegrationSpec
 import vanilla.messaging.PriceChangeEvent
 import vanilla.messaging.PriceChangeListener
-import vanilla.messaging.SqsPublisher
+import vanilla.messaging.MessagePublisher
 import vanilla.service.ProductService
 
 class ProductPriceCacheSpec extends AbstractCacheIntegrationSpec {
 
     @Autowired ProductService productService
     @Autowired ProductPriceCacheService priceCache
-    @Autowired SqsPublisher sqsPublisher
+    @Autowired MessagePublisher messagePublisher
     @Autowired PriceChangeListener priceChangeListener
 
     def setup() {
@@ -116,7 +116,7 @@ class ProductPriceCacheSpec extends AbstractCacheIntegrationSpec {
         priceCache.evict('SQS-W1')
 
         when:
-        sqsPublisher.publish(new PriceChangeEvent('SQS-W1', 888))
+        messagePublisher.publish(new PriceChangeEvent('SQS-W1', 888))
         priceChangeListener.poll()
 
         then:

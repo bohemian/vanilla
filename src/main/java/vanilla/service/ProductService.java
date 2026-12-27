@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.entity.Product;
+import vanilla.messaging.MessagePublisher;
 import vanilla.messaging.PriceChangeEvent;
 import vanilla.messaging.PriceEvictEvent;
-import vanilla.messaging.SqsPublisher;
 import vanilla.repository.ProductRepository;
 
 @Service
@@ -19,17 +19,17 @@ public class ProductService {
   private final ProductRepository productRepository;
   private final Optional<ProductPriceCacheService> priceCache;
   private final ApplicationEventPublisher eventPublisher;
-  private final Optional<SqsPublisher> sqsPublisher;
+  private final Optional<MessagePublisher> messagePublisher;
 
   public ProductService(
       ProductRepository productRepository,
       Optional<ProductPriceCacheService> priceCache,
       ApplicationEventPublisher eventPublisher,
-      Optional<SqsPublisher> sqsPublisher) {
+      Optional<MessagePublisher> messagePublisher) {
     this.productRepository = productRepository;
     this.priceCache = priceCache;
     this.eventPublisher = eventPublisher;
-    this.sqsPublisher = sqsPublisher;
+    this.messagePublisher = messagePublisher;
   }
 
   @Transactional(readOnly = true)
@@ -108,6 +108,6 @@ public class ProductService {
   private void publishPriceChange(String code, int priceCents) {
     PriceChangeEvent event = new PriceChangeEvent(code, priceCents);
     eventPublisher.publishEvent(event);
-    sqsPublisher.ifPresent(p -> p.publish(event));
+    messagePublisher.ifPresent(p -> p.publish(event));
   }
 }
