@@ -30,7 +30,7 @@ import vanilla.messaging.PriceChangeListener;
 @Configuration
 @ConditionalOnProperty("app.messaging.sqs.queue-url")
 @EnableScheduling
-public class SqsConfig {
+public class MessagingConfig {
 
   @Bean
   public SqsClient sqsClient(
