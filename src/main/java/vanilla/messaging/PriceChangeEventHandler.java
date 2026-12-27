@@ -15,7 +15,7 @@ import vanilla.cache.ProductPriceCacheService;
  * transaction (e.g. from the SQS listener, which has no active transaction).
  *
  * <p>This class is registered as a {@code @Bean} by {@link vanilla.config.CacheConfig} when {@code
- * app.cache.redis.host} is set, and has no Spring stereotype annotations of its own — keeping it a
+ * app.cache.valkey.host} is set, and has no Spring stereotype annotations of its own — keeping it a
  * plain class that is easy to unit-test directly.
  *
  * <h3>Adding a new cache use case</h3>

@@ -44,8 +44,8 @@ spring:
   autoconfigure:
     exclude:
       # spring-data-redis on the classpath would otherwise trigger RedisAutoConfiguration,
-      # which attempts a localhost:6379 connection even when no Redis host is configured.
-      # CacheConfig creates its own LettuceConnectionFactory only when app.cache.redis.host is set.
+      # which attempts a localhost:6379 connection even when no Valkey host is configured.
+      # CacheConfig creates its own LettuceConnectionFactory only when app.cache.valkey.host is set.
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   jackson:

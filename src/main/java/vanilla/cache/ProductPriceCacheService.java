@@ -4,10 +4,10 @@ import java.util.Optional;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Valkey/ElastiCache price cache. Keys: {@code price:{productCode}} → priceCents as a string. */
-public class ProductPriceCacheService extends AbstractRedisCache {
+public class ProductPriceCacheService extends AbstractCache {
 
-  public ProductPriceCacheService(StringRedisTemplate redis) {
-    super(redis);
+  public ProductPriceCacheService(StringRedisTemplate cache) {
+    super(cache);
   }
 
   @Override

@@ -286,7 +286,7 @@ dependencies {
     implementation 'software.amazon.awssdk:dynamodb'
     // SQS — price change event bus. Activated when APP_MESSAGING_SQS_QUEUE_URL is set.
     implementation 'software.amazon.awssdk:sqs'
-    // Valkey/ElastiCache price cache. Activated when APP_CACHE_REDIS_HOST is set.
+    // Valkey/ElastiCache price cache. Activated when APP_CACHE_VALKEY_HOST is set.
     // Not using spring-boot-starter-data-redis to avoid automatic RedisAutoConfiguration;
     // CacheConfig wires the connection factory manually when the host property is present.
     implementation 'org.springframework.data:spring-data-redis'

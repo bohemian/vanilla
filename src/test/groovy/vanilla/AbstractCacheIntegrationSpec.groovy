@@ -70,8 +70,8 @@ abstract class AbstractCacheIntegrationSpec extends AbstractIntegrationSpec {
 
     @DynamicPropertySource
     static void cacheAndMessagingProperties(DynamicPropertyRegistry registry) {
-        registry.add("app.cache.redis.host", valkey::getHost)
-        registry.add("app.cache.redis.port", () -> valkey.getMappedPort(6379))
+        registry.add("app.cache.valkey.host", valkey::getHost)
+        registry.add("app.cache.valkey.port", () -> valkey.getMappedPort(6379))
         registry.add("app.messaging.sqs.queue-url", () -> sqsQueueUrl)
         registry.add("app.messaging.sqs.endpoint-override",
                 () -> localstack.getEndpointOverride(SQS).toString())

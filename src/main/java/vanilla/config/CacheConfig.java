@@ -16,12 +16,12 @@ import vanilla.cache.ProductPriceCacheService;
 import vanilla.messaging.PriceChangeEventHandler;
 
 /**
- * Configures the Valkey/Redis connection when {@code app.cache.redis.host} is set.
+ * Configures the Valkey connection when {@code app.cache.valkey.host} is set.
  *
  * <p>When the property is absent (local dev without ElastiCache, OpenAPI doc generation, etc.) no
- * Redis beans are created and the application falls back to database reads for all price lookups.
+ * cache beans are created and the application falls back to database reads for all price lookups.
  *
- * <p>In production set {@code APP_CACHE_REDIS_HOST} and optionally {@code APP_CACHE_REDIS_PORT}
+ * <p>In production set {@code APP_CACHE_VALKEY_HOST} and optionally {@code APP_CACHE_VALKEY_PORT}
  * (defaults to 6379) to point at the ElastiCache Valkey primary endpoint.
  */
 @Slf4j
@@ -29,11 +29,11 @@ import vanilla.messaging.PriceChangeEventHandler;
 public class CacheConfig {
 
   @Bean
-  @ConditionalOnProperty("app.cache.redis.host")
-  public LettuceConnectionFactory redisConnectionFactory(
-      @Value("${app.cache.redis.host}") String host,
-      @Value("${app.cache.redis.port:6379}") int port) {
-    log.info("Price cache: Valkey/Redis at {}:{}", host, port);
+  @ConditionalOnProperty("app.cache.valkey.host")
+  public LettuceConnectionFactory cacheConnectionFactory(
+      @Value("${app.cache.valkey.host}") String host,
+      @Value("${app.cache.valkey.port:6379}") int port) {
+    log.info("Price cache: Valkey at {}:{}", host, port);
     RedisStandaloneConfiguration serverConfig = new RedisStandaloneConfiguration(host, port);
     LettuceClientConfiguration clientConfig =
         LettuceClientConfiguration.builder()
@@ -48,20 +48,20 @@ public class CacheConfig {
   }
 
   @Bean
-  @ConditionalOnProperty("app.cache.redis.host")
-  public StringRedisTemplate stringRedisTemplate(LettuceConnectionFactory connectionFactory) {
+  @ConditionalOnProperty("app.cache.valkey.host")
+  public StringRedisTemplate stringCacheTemplate(LettuceConnectionFactory connectionFactory) {
     return new StringRedisTemplate(connectionFactory);
   }
 
   @Bean
-  @ConditionalOnProperty("app.cache.redis.host")
+  @ConditionalOnProperty("app.cache.valkey.host")
   public ProductPriceCacheService productPriceCacheService(
-      StringRedisTemplate stringRedisTemplate) {
-    return new ProductPriceCacheService(stringRedisTemplate);
+      StringRedisTemplate stringCacheTemplate) {
+    return new ProductPriceCacheService(stringCacheTemplate);
   }
 
   @Bean
-  @ConditionalOnProperty("app.cache.redis.host")
+  @ConditionalOnProperty("app.cache.valkey.host")
   public PriceChangeEventHandler priceChangeEventHandler(
       ProductPriceCacheService productPriceCacheService) {
     return new PriceChangeEventHandler(productPriceCacheService);
