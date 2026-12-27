@@ -18,6 +18,19 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 0  # disabled — set to 1+ to re-enable
+    # Restrict alerts and PRs to production dependencies only.
+    # Gradle standard scopes (testImplementation, testRuntimeOnly, etc.) are
+    # automatically classified as development and excluded by this rule.
+    allow:
+      - dependency-type: production
+    # Custom source sets that Dependabot cannot classify as development.
+    # blackboxImplementation is a JBehave black-box test config that GitHub
+    # treats as production because it doesn't extend testImplementation.
+    ignore:
+      - dependency-name: "org.jbehave:jbehave-core"
+        reason: "blackbox test framework only — not in production jar"
+      - dependency-name: "org.freemarker:freemarker"
+        reason: "transitive via jbehave-core in blackbox test config — not in production jar"
 
   # Keep the Dockerfile base image current
   - package-ecosystem: docker
