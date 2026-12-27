@@ -49,9 +49,11 @@ public class MessagingConfig {
 
   @Bean
   public MessagePublisher messagePublisher(
-      SqsClient sqsClient, @Value("${app.messaging.sqs.queue-url}") String queueUrl) {
+      SqsClient sqsClient,
+      @Value("${app.messaging.sqs.queue-url}") String queueUrl,
+      @Value("${spring.application.name:vanilla}") String appName) {
     log.info("SQS publisher: queue {}", queueUrl);
-    return new MessagePublisher(sqsClient, queueUrl);
+    return new MessagePublisher(sqsClient, queueUrl, appName);
   }
 
   @Bean

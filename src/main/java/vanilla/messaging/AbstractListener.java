@@ -1,5 +1,6 @@
 package vanilla.messaging;
 
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.List;
@@ -52,7 +53,7 @@ public abstract class AbstractListener<E> {
     this.eventPublisher = eventPublisher;
   }
 
-  /** The payload type to deserialise each message body into. */
+  /** The payload type to deserialise from the {@link CloudEventEnvelope#data()} field. */
   protected abstract Class<E> eventType();
 
   /**
@@ -83,14 +84,26 @@ public abstract class AbstractListener<E> {
 
   private void processMessage(Message message) {
     try {
-      E event = objectMapper.readValue(message.body(), eventType());
-      eventPublisher.publishEvent(event);
+      JavaType envelopeType =
+          objectMapper
+              .getTypeFactory()
+              .constructParametricType(CloudEventEnvelope.class, eventType());
+      CloudEventEnvelope<E> envelope = objectMapper.readValue(message.body(), envelopeType);
+      if (envelope.data() == null) {
+        log.warn("Discarding message '{}': CloudEvent data field is null", message.messageId());
+        return;
+      }
+      eventPublisher.publishEvent(envelope.data());
       client.deleteMessage(
           DeleteMessageRequest.builder()
               .queueUrl(destination)
               .receiptHandle(message.receiptHandle())
               .build());
-      log.debug("Processed message {} as {}", message.messageId(), eventType().getSimpleName());
+      log.debug(
+          "Processed CloudEvent {} [{}] as {}",
+          envelope.id(),
+          envelope.type(),
+          eventType().getSimpleName());
     } catch (Exception e) {
       log.error("Failed to process message '{}': {}", message.messageId(), e.getMessage());
     }
