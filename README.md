@@ -101,3 +101,39 @@ implementation 'com.vanilla:vanilla-client:1.0.0-SNAPSHOT'
 ```
 
 This gives you `ProductControllerApi`, `QuoteControllerApi`, and the model classes `Product`, `Quote`, `QuoteParams`.
+
+## The following GitHub setup tasks were performed
+
+One-time configuration steps required to fully activate the CI/CD pipeline on a new fork or fresh repo.
+
+### Repository secrets
+
+**Settings → Secrets and variables → Actions → New repository secret**
+
+| Secret              | Used by                                                                    | How to obtain                                                   |
+|---------------------|----------------------------------------------------------------------------|-----------------------------------------------------------------|
+| `ANTHROPIC_API_KEY` | PR description generation, automated PR review, release version bump agent | [Anthropic Console](https://console.anthropic.com/) → API keys  |
+| `CODECOV_TOKEN`     | Coverage upload and trend graphs                                           | [codecov.io](https://codecov.io) → add repo → copy upload token |
+
+### Branch protection rule on `main`
+
+**Settings → Branches → Add branch ruleset**
+
+- Require a pull request before merging (prevents direct pushes to `main`)
+- The publish pipeline gates on PR merges; direct pushes are skipped
+
+This rule also means the CI bot cannot push commits directly to `main`, which is why the publish pipeline tags releases without committing back to the branch.
+
+### GitHub Actions permissions
+
+**Settings → Actions → General → Workflow permissions**
+
+- Set to **Read and write permissions** so the build pipeline can commit Spotless formatting fixes back to the branch
+
+### GHCR package visibility
+
+After the first publish run, the Docker image package (`ghcr.io/bohemian/vanilla`) is created as private by default.
+
+**Packages → vanilla → Package settings → Change visibility → Public**
+
+Repeat for `ghcr.io/bohemian/vanilla-bb` (the black-box test runner image).
