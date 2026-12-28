@@ -6,6 +6,7 @@ Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lomb
 
 [![Build pipeline](doc/build.svg)](doc/build.svg)
 [![Publish pipeline](doc/publish.svg)](doc/publish.svg)
+[![codecov](https://codecov.io/gh/bohemian/vanilla/graph/badge.svg?token=CODECOV_TOKEN)](https://codecov.io/gh/bohemian/vanilla)
 
 ## Prerequisites
 
