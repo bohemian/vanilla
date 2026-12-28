@@ -6,7 +6,7 @@ Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lomb
 
 [![Build pipeline](doc/build.svg)](doc/build.svg)
 [![Publish pipeline](doc/publish.svg)](doc/publish.svg)
-[![codecov](https://codecov.io/gh/bohemian/vanilla/graph/badge.svg?token=CODECOV_TOKEN)](https://codecov.io/gh/bohemian/vanilla)
+[![coverage](https://raw.githubusercontent.com/bohemian/vanilla/coverage-data/badge.svg)](https://bohemian.github.io/vanilla/)
 
 ## Prerequisites
 
@@ -110,10 +110,9 @@ One-time configuration steps required to fully activate the CI/CD pipeline on a 
 
 **Settings → Secrets and variables → Actions → New repository secret**
 
-| Secret              | Used by                                                                    | How to obtain                                                   |
-|---------------------|----------------------------------------------------------------------------|-----------------------------------------------------------------|
-| `ANTHROPIC_API_KEY` | PR description generation, automated PR review, release version bump agent | [Anthropic Console](https://console.anthropic.com/) → API keys  |
-| `CODECOV_TOKEN`     | Coverage upload and trend graphs                                           | [codecov.io](https://codecov.io) → add repo → copy upload token |
+| Secret              | Used by                                                                    | How to obtain                                                  |
+|---------------------|----------------------------------------------------------------------------|----------------------------------------------------------------|
+| `ANTHROPIC_API_KEY` | PR description generation, automated PR review, release version bump agent | [Anthropic Console](https://console.anthropic.com/) → API keys |
 
 ### Branch protection rule on `main`
 
@@ -129,6 +128,22 @@ This rule also means the CI bot cannot push commits directly to `main`, which is
 **Settings → Actions → General → Workflow permissions**
 
 - Set to **Read and write permissions** so the build pipeline can commit Spotless formatting fixes back to the branch
+
+### Coverage history (self-hosted, no external services)
+
+Line coverage is tracked entirely within GitHub. On every push to `main` the build
+pipeline appends `{date, sha, coverage}` to `coverage-history.json` on the
+`coverage-data` orphan branch and regenerates `badge.svg` there.
+
+The trend chart is served via GitHub Pages:
+
+**Settings → Pages → Source → Deploy from a branch → Branch: `coverage-data` / `/ (root)`**
+
+The chart is then available at `https://bohemian.github.io/vanilla/`.
+
+The `coverage-data` branch must exist before the first `main` push (see `make setup` or
+create it manually — an initial `coverage-history.json: []` and `index.html` are
+committed as part of the branch bootstrap).
 
 ### GHCR package visibility
 

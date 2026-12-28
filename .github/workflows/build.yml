@@ -105,11 +105,76 @@ jobs:
       - name: Assemble
         run: make assemble
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
-        with:
-          files: build/reports/jacoco/test/jacocoTestReport.xml
-          token: ${{ secrets.CODECOV_TOKEN }}
+      # Record coverage history to the coverage-data branch (main only).
+      # Extracts line coverage from JaCoCo XML, appends to coverage-history.json,
+      # regenerates badge.svg, and pushes — no external services involved.
+      - name: Record coverage history
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          PCT=$(python3 - <<'EOF'
+          import xml.etree.ElementTree as ET
+          tree = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml")
+          root = tree.getroot()
+          for c in root.iter("counter"):
+              if c.get("type") == "LINE":
+                  missed  = int(c.get("missed"))
+                  covered = int(c.get("covered"))
+                  total   = missed + covered
+                  print(f"{covered / total * 100:.1f}" if total else "0.0")
+                  break
+          EOF
+          )
+          echo "Coverage: ${PCT}%"
+
+          # Determine badge colour
+          COLOR=$(python3 -c "
+          p=float('${PCT}')
+          print('#4c1' if p>=80 else '#e05d44' if p<60 else '#dfb317')
+          ")
+
+          SHA="${{ github.sha }}"
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          # Work on coverage-data branch via a temporary worktree
+          git fetch origin coverage-data
+          git worktree add /tmp/coverage-data coverage-data
+
+          # Append to history JSON
+          python3 - <<PYEOF
+          import json, pathlib
+          p = pathlib.Path("/tmp/coverage-data/coverage-history.json")
+          history = json.loads(p.read_text()) if p.exists() else []
+          history.append({"date": "${DATE}", "sha": "${SHA[:7]}", "coverage": float("${PCT}")})
+          p.write_text(json.dumps(history, indent=2))
+          PYEOF
+
+          # Regenerate badge SVG
+          cat > /tmp/coverage-data/badge.svg <<SVGEOF
+          <svg xmlns="http://www.w3.org/2000/svg" width="104" height="20">
+            <linearGradient id="s" x2="0" y2="100%">
+              <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+              <stop offset="1" stop-opacity=".1"/>
+            </linearGradient>
+            <rect rx="3" width="104" height="20" fill="#555"/>
+            <rect rx="3" x="62" width="42" height="20" fill="${COLOR}"/>
+            <rect x="62" width="4" height="20" fill="${COLOR}"/>
+            <rect rx="3" width="104" height="20" fill="url(#s)"/>
+            <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
+              <text x="31" y="15" fill="#010101" fill-opacity=".3">coverage</text>
+              <text x="31" y="14">coverage</text>
+              <text x="83" y="15" fill="#010101" fill-opacity=".3">${PCT}%</text>
+              <text x="83" y="14">${PCT}%</text>
+            </g>
+          </svg>
+          SVGEOF
+
+          cd /tmp/coverage-data
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add coverage-history.json badge.svg
+          git commit -m "ci: record coverage ${PCT}% for ${SHA:0:7}"
+          git push origin coverage-data
+          git worktree remove /tmp/coverage-data
 
       - name: Upload analysis reports
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
