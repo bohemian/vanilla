@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.dto.DiscountedProduct;
@@ -22,6 +23,7 @@ public class ProductService {
   private final ProductRepository productRepository;
   private final Optional<ProductPriceCacheService> priceCache;
   private final Optional<PriceHistoryCacheService> priceHistoryCache;
+  private final Optional<DiscountedProductsLuaScript> luaScript;
   private final ApplicationEventPublisher eventPublisher;
   private final Optional<MessagePublisher> messagePublisher;
 
@@ -29,11 +31,13 @@ public class ProductService {
       ProductRepository productRepository,
       Optional<ProductPriceCacheService> priceCache,
       Optional<PriceHistoryCacheService> priceHistoryCache,
+      Optional<DiscountedProductsLuaScript> luaScript,
       ApplicationEventPublisher eventPublisher,
       Optional<MessagePublisher> messagePublisher) {
     this.productRepository = productRepository;
     this.priceCache = priceCache;
     this.priceHistoryCache = priceHistoryCache;
+    this.luaScript = luaScript;
     this.eventPublisher = eventPublisher;
     this.messagePublisher = messagePublisher;
   }
@@ -104,11 +108,25 @@ public class ProductService {
   }
 
   /**
-   * Returns products whose current price is at least {@code minDiscountPercent}% below the highest
-   * price recorded for them in the six months preceding {@code before}.
+   * Returns discounted products using the Valkey Lua script when available, falling back to the
+   * database query. The Lua path computes discounts entirely from the cache in one roundtrip; the
+   * DB path is authoritative when Valkey is unconfigured or the cache is cold.
    */
   @Transactional(readOnly = true)
   public List<DiscountedProduct> getDiscountedProducts(
+      int minDiscountPercent, LocalDateTime before) {
+    return luaScript
+        .map(s -> s.findDiscounted(minDiscountPercent, before))
+        .filter(r -> !r.isEmpty())
+        .orElseGet(() -> getDiscountedProductsFromDb(minDiscountPercent, before));
+  }
+
+  /**
+   * Returns discounted products directly from the database, bypassing the cache. Used as the
+   * fallback when Valkey is unavailable or the Lua script returns no results.
+   */
+  @Transactional(readOnly = true)
+  public List<DiscountedProduct> getDiscountedProductsFromDb(
       int minDiscountPercent, LocalDateTime before) {
     return productRepository.findDiscountedProducts(minDiscountPercent, before).stream()
         .map(

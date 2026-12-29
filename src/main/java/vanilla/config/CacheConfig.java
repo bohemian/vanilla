@@ -12,6 +12,7 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.messaging.PriceChangeEventHandler;
@@ -70,6 +71,13 @@ public class CacheConfig {
       ProductPriceHistoryRepository historyRepository,
       ProductRepository productRepository) {
     return new PriceHistoryCacheService(stringCacheTemplate, historyRepository, productRepository);
+  }
+
+  @Bean
+  @ConditionalOnProperty("app.cache.valkey.host")
+  public DiscountedProductsLuaScript discountedProductsLuaScript(
+      StringRedisTemplate stringCacheTemplate, ProductRepository productRepository) {
+    return new DiscountedProductsLuaScript(stringCacheTemplate, productRepository);
   }
 
   @Bean
