@@ -147,18 +147,9 @@ jobs:
           </svg>
           SVGEOF
 
-          cd /tmp/coverage-data
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add coverage-history.json badge.svg
-          git commit -m "ci: record coverage ${PCT}% for ${SHA:0:7}"
-          git push origin coverage-data
-          git worktree remove /tmp/coverage-data
-          cd "$GITHUB_WORKSPACE"
-
-          # Generate doc/coverage.html with the full history baked in as a JS constant.
-          # This file is committed to main so it is visible in the repo without branch-switching.
-          mkdir -p doc
+          # Generate doc/coverage.html while the worktree is still present so we can
+          # read coverage-history.json from it. The HTML is written to the workspace.
+          mkdir -p "$GITHUB_WORKSPACE/doc"
           python3 - <<PYEOF
           import json, pathlib
 
@@ -228,9 +219,20 @@ jobs:
           </body>
           </html>"""
 
-          pathlib.Path("doc/coverage.html").write_text(html)
+          import os
+          pathlib.Path(os.environ["GITHUB_WORKSPACE"] + "/doc/coverage.html").write_text(html)
           print("Generated doc/coverage.html")
           PYEOF
+
+          # Now commit and push the coverage-data branch updates
+          cd /tmp/coverage-data
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add coverage-history.json badge.svg
+          git commit -m "ci: record coverage ${PCT}% for ${SHA:0:7}"
+          git push origin coverage-data
+          cd "$GITHUB_WORKSPACE"
+          git worktree remove /tmp/coverage-data
 
       # Commit any pending changes from Spotless (all branches) and coverage chart
       # generation (main only) under a single automation commit.
