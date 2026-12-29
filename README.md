@@ -6,7 +6,7 @@ Spring Boot 4 / Java service. Gradle build, Spock tests, Flyway migrations, Lomb
 
 [![Build pipeline](doc/build.svg)](doc/build.svg)
 [![Publish pipeline](doc/publish.svg)](doc/publish.svg)
-[![coverage](https://raw.githubusercontent.com/bohemian/vanilla/coverage-data/badge.svg)](https://bohemian.github.io/vanilla/)
+[![coverage](https://raw.githubusercontent.com/bohemian/vanilla/main/doc/badge.svg)](https://bohemian.github.io/vanilla/doc/coverage.html)
 
 ## Prerequisites
 
