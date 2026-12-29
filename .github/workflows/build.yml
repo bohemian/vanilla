@@ -238,7 +238,7 @@ jobs:
       # generation (main only) under a single automation commit.
       - name: Commit automation updates
         run: |
-          if ! git diff --quiet HEAD; then
+          if [ -n "$(git status --porcelain)" ]; then
             git add -A
             git commit -m "chore: automation updates"
             git push origin ${{ github.head_ref || github.ref_name }}
