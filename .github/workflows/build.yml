@@ -86,12 +86,12 @@ jobs:
       - name: Coverage gate
         run: make coverage
 
-      # On PRs: compare this branch's coverage against main's doc/coverage.json.
+      # On PRs: compare this branch's coverage against main's automation/coverage.json.
       # Emits a warning annotation if coverage has decreased; never blocks the build.
       - name: Coverage regression check
         if: github.event_name == 'pull_request'
         run: |
-          if git show origin/main:doc/coverage.json > /tmp/main-coverage.json 2>/dev/null; then
+          if git show origin/main:automation/coverage.json > /tmp/main-coverage.json 2>/dev/null; then
             PCT=$(python3 - <<'EOF'
 import xml.etree.ElementTree as ET
 tree = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml")
@@ -113,7 +113,7 @@ else:
     print(f"Coverage: {branch_pct:.1f}% (main: {main_pct:.1f}%) — OK")
 EOF
           else
-            echo "No doc/coverage.json on main yet — skipping regression check."
+            echo "No automation/coverage.json on main yet — skipping regression check."
           fi
 
       # Commit any Spotless formatting changes back to the branch.

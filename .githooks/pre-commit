@@ -38,10 +38,10 @@ EOF
   DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
   # Warn if coverage has decreased since the last recorded point.
-  if [[ -f "doc/coverage.json" ]]; then
+  if [[ -f "automation/coverage.json" ]]; then
     python3 - <<EOF
 import json
-prev = json.load(open("doc/coverage.json"))["coverage"]
+prev = json.load(open("automation/coverage.json"))["coverage"]
 curr = float("$PCT")
 if curr < prev:
     print(f"⚠️  Coverage decreased: {prev:.1f}% → {curr:.1f}%")
@@ -52,12 +52,12 @@ EOF
     echo "✅ Coverage: ${PCT}%"
   fi
 
-  mkdir -p doc
+  mkdir -p doc automation
 
   # Append to history JSON.
   python3 - <<EOF
 import json, pathlib
-p = pathlib.Path("doc/coverage-history.json")
+p = pathlib.Path("automation/coverage-history.json")
 history = json.loads(p.read_text()) if p.exists() else []
 history.append({"date": "$DATE", "sha": "$SHA", "coverage": float("$PCT")})
 p.write_text(json.dumps(history, indent=2))
@@ -67,14 +67,14 @@ EOF
   python3 - <<EOF
 import json
 json.dump({"coverage": float("$PCT"), "sha": "$SHA", "date": "$DATE"},
-          open("doc/coverage.json", "w"), indent=2)
+          open("automation/coverage.json", "w"), indent=2)
 EOF
 
   # Determine badge colour.
   COLOR=$(python3 -c "p=float('$PCT'); print('#4c1' if p>=80 else '#e05d44' if p<60 else '#dfb317')")
 
   # Regenerate badge SVG.
-  cat > doc/badge.svg <<SVGEOF
+  cat > automation/badge.svg <<SVGEOF
 <svg xmlns="http://www.w3.org/2000/svg" width="104" height="20">
   <linearGradient id="s" x2="0" y2="100%">
     <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
@@ -96,7 +96,7 @@ SVGEOF
   # Regenerate Chart.js trend page with the full history baked in.
   python3 - <<'PYEOF'
 import json, pathlib
-history = json.loads(pathlib.Path("doc/coverage-history.json").read_text())
+history = json.loads(pathlib.Path("automation/coverage-history.json").read_text())
 data_js = json.dumps(history)
 latest = history[-1]["coverage"] if history else 0
 color = "#3fb950" if latest >= 80 else "#f85149" if latest < 60 else "#d29922"
@@ -163,7 +163,7 @@ html = f"""<!DOCTYPE html>
 pathlib.Path("doc/coverage.html").write_text(html)
 PYEOF
 
-  git add doc/coverage.json doc/coverage-history.json doc/coverage.html doc/badge.svg
+  git add automation/coverage.json automation/coverage-history.json doc/coverage.html automation/badge.svg
 
 else
   echo "ℹ️  No JaCoCo report — coverage docs not updated (run 'make test' first)."
