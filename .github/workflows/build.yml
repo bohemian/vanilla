@@ -154,6 +154,7 @@ jobs:
           git commit -m "ci: record coverage ${PCT}% for ${SHA:0:7}"
           git push origin coverage-data
           git worktree remove /tmp/coverage-data
+          cd "$GITHUB_WORKSPACE"
 
           # Generate doc/coverage.html with the full history baked in as a JS constant.
           # This file is committed to main so it is visible in the repo without branch-switching.
