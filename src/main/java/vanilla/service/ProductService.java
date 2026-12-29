@@ -1,5 +1,6 @@
 package vanilla.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -7,6 +8,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vanilla.cache.ProductPriceCacheService;
+import vanilla.dto.DiscountedProduct;
 import vanilla.entity.Product;
 import vanilla.messaging.MessagePublisher;
 import vanilla.messaging.PriceChangeEvent;
@@ -93,6 +95,25 @@ public class ProductService {
       publishPriceChange(code, priceCents);
     }
     return updated;
+  }
+
+  /**
+   * Returns products whose current price is at least {@code minDiscountPercent}% below the highest
+   * price recorded for them in the six months preceding {@code before}.
+   */
+  @Transactional(readOnly = true)
+  public List<DiscountedProduct> getDiscountedProducts(
+      int minDiscountPercent, LocalDateTime before) {
+    return productRepository.findDiscountedProducts(minDiscountPercent, before).stream()
+        .map(
+            v ->
+                new DiscountedProduct(
+                    v.getCode(),
+                    v.getName(),
+                    v.getCurrentPriceCents(),
+                    v.getPeakPriceCents(),
+                    v.getDiscountPercent()))
+        .toList();
   }
 
   @Transactional

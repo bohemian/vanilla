@@ -19,5 +19,5 @@ public class Product {
   @JsonIgnore
   @OneToMany
   @JoinColumn(name = "product_id")
-  private List<ProductPriceHistory> employees;
+  private List<ProductPriceHistory> priceHistory;
 }

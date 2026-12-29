@@ -3,8 +3,10 @@ package vanilla.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import vanilla.dto.DiscountedProduct;
 import vanilla.dto.ProductPrice;
 import vanilla.entity.Product;
 import vanilla.idempotency.IdempotencyStore;
@@ -40,6 +43,20 @@ public class ProductController {
     this.productService = productService;
     this.exchangeRateService = exchangeRateService;
     this.idempotencyStore = idempotencyStore;
+  }
+
+  /**
+   * Returns products that are currently discounted relative to their peak price in the six months
+   * before {@code before} (defaults to now). A product qualifies when its current price is at least
+   * {@code minDiscountPercent}% below that peak. Results are ordered by discount descending.
+   */
+  @GetMapping("/products/discounted")
+  public List<DiscountedProduct> getDiscountedProducts(
+      @RequestParam(defaultValue = "10") @Min(0) int minDiscountPercent,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          LocalDateTime before) {
+    return productService.getDiscountedProducts(
+        minDiscountPercent, before != null ? before : LocalDateTime.now());
   }
 
   @GetMapping("/products")
