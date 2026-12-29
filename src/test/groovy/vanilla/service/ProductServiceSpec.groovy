@@ -9,7 +9,7 @@ class ProductServiceSpec extends Specification {
 
     def productRepository = Mock(ProductRepository)
     def eventPublisher = Mock(ApplicationEventPublisher)
-    def service = new ProductService(productRepository, Optional.empty(), eventPublisher, Optional.empty())
+    def service = new ProductService(productRepository, Optional.empty(), Optional.empty(), eventPublisher, Optional.empty())
 
     def "getActiveProductCodes returns codes for products at or below max price"() {
         given:

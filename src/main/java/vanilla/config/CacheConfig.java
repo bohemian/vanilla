@@ -12,8 +12,11 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.messaging.PriceChangeEventHandler;
+import vanilla.repository.ProductPriceHistoryRepository;
+import vanilla.repository.ProductRepository;
 
 /**
  * Configures the Valkey connection when {@code app.cache.valkey.host} is set.
@@ -58,6 +61,15 @@ public class CacheConfig {
   public ProductPriceCacheService productPriceCacheService(
       StringRedisTemplate stringCacheTemplate) {
     return new ProductPriceCacheService(stringCacheTemplate);
+  }
+
+  @Bean
+  @ConditionalOnProperty("app.cache.valkey.host")
+  public PriceHistoryCacheService priceHistoryCacheService(
+      StringRedisTemplate stringCacheTemplate,
+      ProductPriceHistoryRepository historyRepository,
+      ProductRepository productRepository) {
+    return new PriceHistoryCacheService(stringCacheTemplate, historyRepository, productRepository);
   }
 
   @Bean

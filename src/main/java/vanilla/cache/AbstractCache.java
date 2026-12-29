@@ -64,4 +64,9 @@ public abstract class AbstractCache {
       log.warn("Cache eviction failed for '{}{}': {}", keyPrefix(), key, e.getMessage());
     }
   }
+
+  /** Exposes the underlying template for subclasses that need ZSet, Set, or other Redis ops. */
+  protected StringRedisTemplate template() {
+    return cache;
+  }
 }
