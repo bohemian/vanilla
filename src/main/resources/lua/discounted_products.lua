@@ -5,7 +5,8 @@
 -- in a single roundtrip.
 --
 -- ARGV[1] minDiscountPercent  integer   minimum discount threshold (e.g. 10)
--- ARGV[2] windowStart         integer   window start as UTC epoch-seconds (now - 6 months)
+-- ARGV[2] windowStart         integer   window start as UTC epoch-seconds (now - 6 months);
+--                                       omit or pass 0 to include all history (uses -inf)
 --
 -- Returns a flat list: [code, currentPriceCents, peakPriceCents, discountPercent, ...]
 --          ordered by discountPercent DESC.
@@ -20,7 +21,8 @@
 local cache = redis
 
 local minDiscount = tonumber(ARGV[1])
-local windowStart = tonumber(ARGV[2])
+local rawStart    = tonumber(ARGV[2])
+local windowStart = (rawStart and rawStart ~= 0) and rawStart or '-inf'
 
 local codes = cache.call('SMEMBERS', 'product:codes')
 local results = {}

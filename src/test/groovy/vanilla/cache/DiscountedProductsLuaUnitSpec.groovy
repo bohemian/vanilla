@@ -102,13 +102,14 @@ class DiscountedProductsLuaUnitSpec extends Specification {
     /**
      * Executes the Lua script and returns the flat result list
      * [code, currentPriceCents, peakPriceCents, discountPercent, ...].
+     * Pass windowStart = 0 or omit it to exercise the -inf default.
      */
-    private List<String> execute(int minDiscount, long windowStart) {
+    private List<String> execute(int minDiscount, long windowStart = -1L) {
         Globals globals = buildGlobals()
 
         LuaTable argv = new LuaTable()
         argv.set(1, LuaValue.valueOf(String.valueOf(minDiscount)))
-        argv.set(2, LuaValue.valueOf(String.valueOf(windowStart)))
+        if (windowStart >= 0) argv.set(2, LuaValue.valueOf(String.valueOf(windowStart)))
         globals.set('ARGV', argv)
 
         URL url = getClass().getResource('/lua/discounted_products.lua')
@@ -257,5 +258,31 @@ class DiscountedProductsLuaUnitSpec extends Specification {
         results.size() == 1
         results[0].peakPrice == 1000
         results[0].discountPct == 60
+    }
+
+    def "omitting windowStart defaults to -inf and includes all history"() {
+        given: "history period in the distant past — only included when window is -inf"
+        addProduct('ANCIENT', 500)
+        addHistoryPeriod('ANCIENT', 1000, 1L)  // epoch second 1 — far outside any real window
+
+        when:
+        def results = parseResults(execute(10))  // no windowStart → -inf
+
+        then:
+        results.size() == 1
+        results[0].code == 'ANCIENT'
+    }
+
+    def "windowStart of 0 defaults to -inf and includes all history"() {
+        given:
+        addProduct('ZEROED', 500)
+        addHistoryPeriod('ZEROED', 1000, 1L)
+
+        when:
+        def results = parseResults(execute(10, 0L))  // 0 → -inf
+
+        then:
+        results.size() == 1
+        results[0].code == 'ZEROED'
     }
 }
