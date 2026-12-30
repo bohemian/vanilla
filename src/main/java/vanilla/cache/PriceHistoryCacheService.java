@@ -135,8 +135,9 @@ public class PriceHistoryCacheService extends AbstractCache {
   }
 
   private void cacheProductStatus(String code, ProductStatus status) {
+    ProductStatus effective = status != null ? status : ProductStatus.ACTIVE;
     try {
-      template().opsForValue().set(STATUS_KEY_PREFIX + code, status.name());
+      template().opsForValue().set(STATUS_KEY_PREFIX + code, effective.name());
     } catch (Exception e) {
       log.warn("Failed to cache status for '{}': {}", code, e.getMessage());
     }
