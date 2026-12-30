@@ -1,7 +1,13 @@
--- Fix the price-history trigger:
+-- Price-history trigger:
 --   1. Only journal when price_cents actually changes (ignore name, category updates).
 --   2. started_at = greatest ended_at for the product + 1 second, so periods are
 --      contiguous with no overlap. Falls back to now() for the first period.
+--
+-- Index supports both trigger lookups (product_id, ended_at = sentinel) and the
+-- discounted-products query (product_id range scan on ended_at).
+CREATE INDEX IF NOT EXISTS product_price_history__product_id_ended_at
+    ON product_price_history (product_id, ended_at);
+
 CREATE OR REPLACE FUNCTION journal_product_price()
 RETURNS TRIGGER AS $$
 DECLARE
