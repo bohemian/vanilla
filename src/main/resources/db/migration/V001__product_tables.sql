@@ -16,7 +16,8 @@ create table product_price_history (
     price_cents integer not null
 );
 
-create index product_price_history__product_id on product_price_history (product_id);
+create index product_price_history__product_id_ended_at_price_cents
+    on product_price_history (product_id, ended_at, price_cents);
 
 create or replace function journal_product_price()
 returns trigger as $$
