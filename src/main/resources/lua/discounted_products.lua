@@ -1,12 +1,11 @@
 -- discounted_products.lua
 --
 -- Finds products whose current price is at least ARGV[1]% below their peak
--- price in the 6-month window ending at ARGV[2], computed entirely from the
--- Valkey cache with a single roundtrip.
+-- price in a rolling 6-month window, computed entirely from the Valkey cache
+-- in a single roundtrip.
 --
 -- ARGV[1] minDiscountPercent  integer   minimum discount threshold (e.g. 10)
--- ARGV[2] windowEnd           integer   window end as UTC epoch-seconds
--- ARGV[3] windowStart         integer   window start as UTC epoch-seconds (windowEnd - 6 months)
+-- ARGV[2] windowStart         integer   window start as UTC epoch-seconds (now - 6 months)
 --
 -- Returns a flat list: [code, currentPriceCents, peakPriceCents, discountPercent, ...]
 --          ordered by discountPercent DESC.
@@ -16,23 +15,25 @@
 --   price:<code>              STRING — current price in cents
 --   price_history:<code>      ZSET   — closed price periods; score = ended_at epoch-seconds;
 --                                      member = JSON {"priceCents":N,"startedAt":"…","endedAt":"…"}
+--
+-- Note: 'cache' is a local alias for the runtime-provided 'redis' global.
+local cache = redis
 
 local minDiscount = tonumber(ARGV[1])
-local windowEnd   = tonumber(ARGV[2])
-local windowStart = tonumber(ARGV[3])
+local windowStart = tonumber(ARGV[2])
 
-local codes = redis.call('SMEMBERS', 'product:codes')
+local codes = cache.call('SMEMBERS', 'product:codes')
 local results = {}
 
 for _, code in ipairs(codes) do
-    local currentPriceStr = redis.call('GET', 'price:' .. code)
+    local currentPriceStr = cache.call('GET', 'price:' .. code)
     if currentPriceStr then
         local currentPrice = tonumber(currentPriceStr)
 
-        -- Retrieve closed periods whose ended_at falls in the 6-month window.
-        local periods = redis.call('ZRANGEBYSCORE',
+        -- Retrieve closed periods that started on or after the window start.
+        local periods = cache.call('ZRANGEBYSCORE',
                                    'price_history:' .. code,
-                                   windowStart, windowEnd)
+                                   windowStart, '+inf')
 
         -- Find the peak (highest) price among those periods.
         local peakPrice = 0
@@ -58,7 +59,7 @@ end
 -- Sort descending by discountPercent.
 table.sort(results, function(a, b) return a[4] > b[4] end)
 
--- Flatten to a plain string list for the Redis protocol return value.
+-- Flatten to a plain string list for the Valkey protocol return value.
 local flat = {}
 for _, r in ipairs(results) do
     flat[#flat + 1] = r[1]            -- code

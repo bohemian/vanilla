@@ -53,7 +53,6 @@ public class DiscountedProductsLuaScript {
    */
   @Transactional(readOnly = true)
   public List<DiscountedProduct> findDiscounted(int minDiscountPercent, LocalDateTime before) {
-    long windowEnd = before.toEpochSecond(ZoneOffset.UTC);
     long windowStart = before.minusMonths(6).toEpochSecond(ZoneOffset.UTC);
 
     List<String> raw;
@@ -64,7 +63,6 @@ public class DiscountedProductsLuaScript {
               script,
               Collections.emptyList(),
               String.valueOf(minDiscountPercent),
-              String.valueOf(windowEnd),
               String.valueOf(windowStart));
       raw = result != null ? result : Collections.emptyList();
     } catch (Exception e) {
