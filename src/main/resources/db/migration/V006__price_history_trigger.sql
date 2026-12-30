@@ -5,8 +5,8 @@
 --
 -- Index supports both trigger lookups (product_id, ended_at = sentinel) and the
 -- discounted-products query (product_id range scan on ended_at).
-CREATE INDEX IF NOT EXISTS product_price_history__product_id_ended_at
-    ON product_price_history (product_id, ended_at);
+CREATE INDEX IF NOT EXISTS product_price_history__product_id_ended_at_price_cents
+    ON product_price_history (product_id, ended_at, price_cents);
 
 CREATE OR REPLACE FUNCTION journal_product_price()
 RETURNS TRIGGER AS $$
