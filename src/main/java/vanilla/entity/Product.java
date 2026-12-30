@@ -16,6 +16,9 @@ public class Product {
   private String name;
   private int priceCents;
 
+  @Enumerated(EnumType.STRING)
+  private ProductStatus status = ProductStatus.ACTIVE;
+
   @JsonIgnore
   @OneToMany
   @JoinColumn(name = "product_id")

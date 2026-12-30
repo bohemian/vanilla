@@ -47,13 +47,21 @@ public class DiscountedProductsLuaScript {
     this.script = s;
   }
 
+  /** Convenience overload: defaults to {@code ACTIVE} status only. */
+  public List<DiscountedProduct> findDiscounted(int minDiscountPercent, LocalDateTime before) {
+    return findDiscounted(minDiscountPercent, before, Collections.emptyList());
+  }
+
   /**
    * Returns products discounted by at least {@code minDiscountPercent}% relative to their peak
-   * price in the six months before {@code before}, using the Valkey cache as the data source.
+   * price in the six months before {@code before}, restricted to products whose status is in {@code
+   * statuses}. An empty list defaults to {@code ACTIVE} only (handled in the Lua script).
    */
   @Transactional(readOnly = true)
-  public List<DiscountedProduct> findDiscounted(int minDiscountPercent, LocalDateTime before) {
+  public List<DiscountedProduct> findDiscounted(
+      int minDiscountPercent, LocalDateTime before, List<String> statuses) {
     long windowStart = before.minusMonths(6).toEpochSecond(ZoneOffset.UTC);
+    String statusArg = statuses.isEmpty() ? "" : String.join(",", statuses);
 
     List<String> raw;
     try {
@@ -63,7 +71,8 @@ public class DiscountedProductsLuaScript {
               script,
               Collections.emptyList(),
               String.valueOf(minDiscountPercent),
-              String.valueOf(windowStart));
+              String.valueOf(windowStart),
+              statusArg);
       raw = result != null ? result : Collections.emptyList();
     } catch (Exception e) {
       log.error("Lua script execution failed: {}", e.getMessage());

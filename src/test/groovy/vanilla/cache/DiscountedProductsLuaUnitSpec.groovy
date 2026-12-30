@@ -33,11 +33,12 @@ class DiscountedProductsLuaUnitSpec extends Specification {
     // Fake-cache population helpers
     // -------------------------------------------------------------------------
 
-    private void addProduct(String code, int priceCents) {
+    private void addProduct(String code, int priceCents, String status = 'ACTIVE') {
         fakeSets.computeIfAbsent('product:codes') { new LinkedHashSet<>() }.add(code)
         // Use string concatenation (not GString) so the key is a plain Java String,
         // matching the Java String returned by LuaJ's checkjstring() during map lookup.
         fakeStrings['price:' + code] = String.valueOf(priceCents)
+        fakeStrings['status:' + code] = status
     }
 
     /** Adds a closed price period whose ended_at is endedAtEpoch (seconds since epoch). */
@@ -103,13 +104,15 @@ class DiscountedProductsLuaUnitSpec extends Specification {
      * Executes the Lua script and returns the flat result list
      * [code, currentPriceCents, peakPriceCents, discountPercent, ...].
      * Pass windowStart = 0 or omit it to exercise the -inf default.
+     * Pass statuses = [] or omit it to default to ACTIVE only.
      */
-    private List<String> execute(int minDiscount, long windowStart = -1L) {
+    private List<String> execute(int minDiscount, long windowStart = -1L, List<String> statuses = []) {
         Globals globals = buildGlobals()
 
         LuaTable argv = new LuaTable()
         argv.set(1, LuaValue.valueOf(String.valueOf(minDiscount)))
         if (windowStart >= 0) argv.set(2, LuaValue.valueOf(String.valueOf(windowStart)))
+        argv.set(3, LuaValue.valueOf(statuses.isEmpty() ? '' : statuses.join(',')))
         globals.set('ARGV', argv)
 
         URL url = getClass().getResource('/lua/discounted_products.lua')
@@ -284,5 +287,68 @@ class DiscountedProductsLuaUnitSpec extends Specification {
         then:
         results.size() == 1
         results[0].code == 'ZEROED'
+    }
+
+    def "default filter (no statuses arg) excludes DELETED products"() {
+        given:
+        long ws = 1_000_000_000L
+        addProduct('GONE', 500, 'DELETED')
+        addHistoryPeriod('GONE', 1000, ws + 1)
+
+        when:
+        def results = parseResults(execute(10, ws))  // statuses defaults to [] → ACTIVE only
+
+        then:
+        results.isEmpty()
+    }
+
+    def "absent status key defaults to ACTIVE and is included"() {
+        given: "product registered but no status:<code> key written"
+        long ws = 1_000_000_000L
+        fakeSets.computeIfAbsent('product:codes') { new LinkedHashSet<>() }.add('NOSTATUS')
+        fakeStrings['price:NOSTATUS'] = '500'
+        // deliberately omit fakeStrings['status:NOSTATUS']
+        addHistoryPeriod('NOSTATUS', 1000, ws + 1)
+
+        when:
+        def results = parseResults(execute(10, ws))
+
+        then:
+        results.size() == 1
+        results[0].code == 'NOSTATUS'
+    }
+
+    def "explicit DELETED filter returns only DELETED products"() {
+        given:
+        long ws = 1_000_000_000L
+        addProduct('LIVE',  500, 'ACTIVE')
+        addHistoryPeriod('LIVE',  1000, ws + 1)
+        addProduct('GONE',  500, 'DELETED')
+        addHistoryPeriod('GONE',  1000, ws + 1)
+
+        when:
+        def results = parseResults(execute(10, ws, ['DELETED']))
+
+        then:
+        results.size() == 1
+        results[0].code == 'GONE'
+    }
+
+    def "multi-status filter includes all matching statuses"() {
+        given:
+        long ws = 1_000_000_000L
+        addProduct('LIVE',    500, 'ACTIVE')
+        addHistoryPeriod('LIVE',    1000, ws + 1)
+        addProduct('GONE',    500, 'DELETED')
+        addHistoryPeriod('GONE',    1000, ws + 1)
+        addProduct('PENDING', 500, 'PENDING')
+        addHistoryPeriod('PENDING', 1000, ws + 1)
+
+        when:
+        def results = parseResults(execute(10, ws, ['ACTIVE', 'PENDING']))
+
+        then:
+        results.size() == 2
+        results*.code.toSet() == ['LIVE', 'PENDING'] as Set
     }
 }

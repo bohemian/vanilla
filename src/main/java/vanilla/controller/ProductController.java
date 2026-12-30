@@ -49,14 +49,19 @@ public class ProductController {
    * Returns products that are currently discounted relative to their peak price in the six months
    * before {@code before} (defaults to now). A product qualifies when its current price is at least
    * {@code minDiscountPercent}% below that peak. Results are ordered by discount descending.
+   *
+   * <p>{@code statuses} filters by product status (e.g. {@code ACTIVE}, {@code DELETED}). Pass
+   * multiple values as repeated query params: {@code ?statuses=ACTIVE&statuses=PENDING}. Omit to
+   * default to {@code ACTIVE} only.
    */
   @GetMapping("/products/discounted")
   public List<DiscountedProduct> getDiscountedProducts(
       @RequestParam(defaultValue = "10") @Min(0) int minDiscountPercent,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-          LocalDateTime before) {
+          LocalDateTime before,
+      @RequestParam(required = false, defaultValue = "") List<String> statuses) {
     return productService.getDiscountedProducts(
-        minDiscountPercent, before != null ? before : LocalDateTime.now());
+        minDiscountPercent, before != null ? before : LocalDateTime.now(), statuses);
   }
 
   @GetMapping("/products")
