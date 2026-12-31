@@ -6,7 +6,7 @@ plugins {
     id 'maven-publish'
     id 'org.springframework.boot' version '4.0.6'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'com.diffplug.spotless' version '7.0.3'
+    id 'com.diffplug.spotless' version '8.12.0'
     id 'com.github.spotbugs' version '6.1.11'
     id 'info.solidsoft.pitest' version '1.19.0'
     // Generates openapi.json at build time by booting the app against H2 in-memory DB.
@@ -286,11 +286,11 @@ dependencies {
     implementation "org.springframework.boot:spring-boot-starter-jdbc:$springVersion"
     implementation "org.springframework.boot:spring-boot-autoconfigure:$springVersion"
     implementation "org.postgresql:postgresql:$postgresqlDriverVersion"
-    implementation "org.flywaydb:flyway-core:11.20.0"
-    implementation "org.flywaydb:flyway-database-postgresql:11.20.0"
-    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9"
+    implementation "org.flywaydb:flyway-core:13.13.0"
+    implementation "org.flywaydb:flyway-database-postgresql:13.13.0"
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3"
     // Circuit breaker — core library only; no Spring Boot auto-configuration needed.
-    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.3.0'
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
     // DynamoDB — shared idempotency store for multi-replica deployments.
     // Activated when APP_IDEMPOTENCY_DYNAMODB_TABLE_NAME is set; in-memory store used otherwise.
     implementation platform('software.amazon.awssdk:bom:2.29.0')
