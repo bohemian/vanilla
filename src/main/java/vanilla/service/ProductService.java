@@ -1,6 +1,7 @@
 package vanilla.service;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -107,16 +108,26 @@ public class ProductService {
     return updated;
   }
 
+  /** Convenience overload: defaults to {@code ACTIVE} status only. */
+  @Transactional(readOnly = true)
+  public List<DiscountedProduct> getDiscountedProducts(
+      int minDiscountPercent, LocalDateTime before) {
+    return getDiscountedProducts(minDiscountPercent, before, Collections.emptyList());
+  }
+
   /**
    * Returns discounted products using the Valkey Lua script when available, falling back to the
    * database query. The Lua path computes discounts entirely from the cache in one roundtrip; the
    * DB path is authoritative when Valkey is unconfigured or the cache is cold.
+   *
+   * <p>{@code statuses} is a whitelist of status values; empty defaults to {@code ACTIVE} only (Lua
+   * script handles the default). The DB fallback does not apply the status filter.
    */
   @Transactional(readOnly = true)
   public List<DiscountedProduct> getDiscountedProducts(
-      int minDiscountPercent, LocalDateTime before) {
+      int minDiscountPercent, LocalDateTime before, List<String> statuses) {
     return luaScript
-        .map(s -> s.findDiscounted(minDiscountPercent, before))
+        .map(s -> s.findDiscounted(minDiscountPercent, before, statuses))
         .filter(r -> !r.isEmpty())
         .orElseGet(() -> getDiscountedProductsFromDb(minDiscountPercent, before));
   }
