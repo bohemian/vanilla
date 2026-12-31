@@ -1,12 +1,35 @@
--- Seed example products that demonstrate the discounted-products feature.
+-- ---------------------------------------------------------------------------
+-- Categories
+-- Application code assumes the root ("All") has id = 1.
+-- ---------------------------------------------------------------------------
+insert into product_category (name) values ('All');                        -- id=1, hierarchy → '1'
+insert into product_category (name, parent_product_category_id)
+    values ('Other', 1);                                                   -- id=2, hierarchy → '1,2'
+
+-- ---------------------------------------------------------------------------
+-- Core products
+-- ---------------------------------------------------------------------------
+insert into product (code, name, price_cents) values
+    ('W1',     'Widget 1',             123),
+    ('W2',     'Widget 2',             234),
+    ('W3',     'Widget 3',             345);
+
+-- Sentinel product used exclusively by PricingHealthIndicator.
+-- High price (999900 cents ≈ $9999) ensures it never appears in normal price-filtered queries.
+insert into product (code, name, price_cents) values
+    ('HEALTH', 'Health Check Sentinel', 999900);
+
+-- ---------------------------------------------------------------------------
+-- Example products demonstrating the discounted-products feature.
 --
--- SALE1  : 20 % discount — peak 3 months ago, within the 6-month window.
--- SALE2  : 67 % discount — peak 5 months ago, within the 6-month window.
--- OLDDEAL: 75 % discount — peak 7 months ago, OUTSIDE the 6-month window (should not appear).
--- NEWPROD: no prior price change — only the trigger-created open row.
+-- NEWPROD : no prior price change — only the trigger-created open row.
+-- SALE1   : 20 % discount — peak 3 months ago, within the 6-month window.
+-- SALE2   : 67 % discount — peak 5 months ago, within the 6-month window.
+-- OLDDEAL : 75 % discount — peak 7 months ago, OUTSIDE the 6-month window.
 --
--- For products with synthetic history we delete the trigger-created open row and insert
--- the desired closed periods plus a fresh open row manually.
+-- For products with synthetic history, delete the trigger-created open row
+-- and insert the desired closed periods plus a fresh open row manually.
+-- ---------------------------------------------------------------------------
 
 -- ── NEWPROD ───────────────────────────────────────────────────────────────────
 -- Just insert; the trigger creates the single open row automatically.
