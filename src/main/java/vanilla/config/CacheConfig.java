@@ -15,6 +15,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
+import vanilla.cache.ValkeyLease;
+import vanilla.lease.DistributedLease;
 import vanilla.messaging.PriceChangeEventHandler;
 import vanilla.repository.ProductPriceHistoryRepository;
 import vanilla.repository.ProductRepository;
@@ -75,6 +77,12 @@ public class CacheConfig {
 
   @Bean
   @ConditionalOnProperty("app.cache.valkey.host")
+  public DistributedLease distributedLease(StringRedisTemplate stringCacheTemplate) {
+    return new ValkeyLease(stringCacheTemplate);
+  }
+
+  @Bean
+  @ConditionalOnProperty("app.cache.valkey.host")
   public DiscountedProductsLuaScript discountedProductsLuaScript(
       StringRedisTemplate stringCacheTemplate, ProductRepository productRepository) {
     return new DiscountedProductsLuaScript(stringCacheTemplate, productRepository);
@@ -83,7 +91,10 @@ public class CacheConfig {
   @Bean
   @ConditionalOnProperty("app.cache.valkey.host")
   public PriceChangeEventHandler priceChangeEventHandler(
-      ProductPriceCacheService productPriceCacheService) {
-    return new PriceChangeEventHandler(productPriceCacheService);
+      ProductPriceCacheService productPriceCacheService,
+      PriceHistoryCacheService priceHistoryCacheService,
+      DistributedLease distributedLease) {
+    return new PriceChangeEventHandler(
+        productPriceCacheService, priceHistoryCacheService, distributedLease);
   }
 }

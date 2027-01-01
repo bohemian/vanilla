@@ -1,6 +1,5 @@
 package vanilla.cache;
 
-import jakarta.annotation.PostConstruct;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
@@ -58,7 +57,6 @@ public class PriceHistoryCacheService extends AbstractCache {
   }
 
   /** Warm up the cache on startup: loads all closed periods, product codes, and statuses. */
-  @PostConstruct
   public void loadAll() {
     productRepository
         .findAll()
