@@ -7,7 +7,7 @@ import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import vanilla.entity.ProductPriceHistory;
 import vanilla.entity.ProductStatus;
 import vanilla.repository.ProductPriceHistoryRepository;
@@ -38,19 +38,18 @@ public class PriceHistoryCacheService extends AbstractCache {
   static final String PRODUCT_CODES_KEY = "product:codes";
   static final String STATUS_KEY_PREFIX = "status:";
 
+  private static final JsonMapper MAPPER = JsonMapper.builder().findAndAddModules().build();
+
   private final ProductPriceHistoryRepository historyRepository;
   private final ProductRepository productRepository;
-  private final ObjectMapper objectMapper;
 
   public PriceHistoryCacheService(
       StringRedisTemplate template,
       ProductPriceHistoryRepository historyRepository,
-      ProductRepository productRepository,
-      ObjectMapper objectMapper) {
+      ProductRepository productRepository) {
     super(template);
     this.historyRepository = historyRepository;
     this.productRepository = productRepository;
-    this.objectMapper = objectMapper;
   }
 
   @Override
@@ -119,8 +118,7 @@ public class PriceHistoryCacheService extends AbstractCache {
     }
     try {
       String json =
-          objectMapper.writeValueAsString(
-              new PricePeriod(h.getPriceCents(), h.getStartedAt(), endedAt));
+          MAPPER.writeValueAsString(new PricePeriod(h.getPriceCents(), h.getStartedAt(), endedAt));
       double score = endedAt.toEpochSecond(ZoneOffset.UTC);
       template().opsForZSet().add(keyPrefix() + code, json, score);
     } catch (JacksonException e) {
