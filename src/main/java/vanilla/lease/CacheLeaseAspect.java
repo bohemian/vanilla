@@ -2,19 +2,12 @@ package vanilla.lease;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.ParameterNameDiscoverer;
@@ -32,10 +25,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>If no {@link DistributedLease} bean is present (Valkey unconfigured) the advice is a no-op.
  *
- * <p>When the lease is held by another instance, the calling thread waits — blocking until either a
- * {@link LeaseReleasedEvent} for the same lease name is received <em>or</em> the retry interval
- * ({@value #RETRY_INTERVAL_SECONDS} s) elapses — then immediately retries. This ensures updates
- * queue up serially rather than silently dropping cache coordination.
+ * <p>When the lease is held by another instance, the calling thread blocks via {@link
+ * DistributedLease#awaitRelease}, which uses Valkey pub/sub so the signal works across all pods. A
+ * {@value #RETRY_INTERVAL_SECONDS}-second timeout serves as a fallback for releases that arrive
+ * before the subscription is active or are otherwise missed.
  */
 @Slf4j
 @Aspect
@@ -49,15 +42,9 @@ public class CacheLeaseAspect {
       new DefaultParameterNameDiscoverer();
 
   private final Optional<DistributedLease> lease;
-  private final ApplicationEventPublisher eventPublisher;
 
-  /** Waiters keyed by lease name; each latch is released by a {@link LeaseReleasedEvent}. */
-  private final ConcurrentHashMap<String, List<CountDownLatch>> waiters = new ConcurrentHashMap<>();
-
-  public CacheLeaseAspect(
-      Optional<DistributedLease> lease, ApplicationEventPublisher eventPublisher) {
+  public CacheLeaseAspect(Optional<DistributedLease> lease) {
     this.lease = lease;
-    this.eventPublisher = eventPublisher;
   }
 
   @Around("@annotation(cacheLease)")
@@ -74,37 +61,16 @@ public class CacheLeaseAspect {
       return pjp.proceed();
     } finally {
       lease.get().release(leaseName);
-      eventPublisher.publishEvent(new LeaseReleasedEvent(this, leaseName));
     }
   }
 
-  /**
-   * Blocks until the lease is acquired. On each failed attempt, registers a {@link CountDownLatch}
-   * so that an incoming {@link LeaseReleasedEvent} can wake the thread immediately rather than
-   * waiting out the full {@value #RETRY_INTERVAL_SECONDS}-second poll interval.
-   */
   private void acquireWithRetry(String leaseName, Duration ttl) throws InterruptedException {
     while (!lease.get().tryAcquire(leaseName, ttl)) {
-      log.debug("Cache lease contended for {} — queuing behind current holder", leaseName);
-      CountDownLatch latch = new CountDownLatch(1);
-      waiters.computeIfAbsent(leaseName, k -> new CopyOnWriteArrayList<>()).add(latch);
-      try {
-        latch.await(RETRY_INTERVAL_SECONDS, TimeUnit.SECONDS);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw e;
-      } finally {
-        waiters.getOrDefault(leaseName, List.of()).remove(latch);
-      }
-    }
-  }
-
-  /** Signals all threads waiting on this lease to retry acquisition immediately. */
-  @EventListener
-  public void onLeaseReleased(LeaseReleasedEvent event) {
-    List<CountDownLatch> latches = waiters.get(event.getLeaseName());
-    if (latches != null) {
-      latches.forEach(CountDownLatch::countDown);
+      log.debug(
+          "Cache lease contended for {} — waiting for release or {}s timeout",
+          leaseName,
+          RETRY_INTERVAL_SECONDS);
+      lease.get().awaitRelease(leaseName, Duration.ofSeconds(RETRY_INTERVAL_SECONDS));
     }
   }
 

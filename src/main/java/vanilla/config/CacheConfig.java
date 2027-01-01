@@ -12,6 +12,7 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
@@ -77,8 +78,19 @@ public class CacheConfig {
 
   @Bean
   @ConditionalOnProperty("app.cache.valkey.host")
-  public DistributedLease distributedLease(StringRedisTemplate stringCacheTemplate) {
-    return new ValkeyLease(stringCacheTemplate);
+  public RedisMessageListenerContainer leaseListenerContainer(
+      LettuceConnectionFactory cacheConnectionFactory) {
+    RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+    container.setConnectionFactory(cacheConnectionFactory);
+    return container;
+  }
+
+  @Bean
+  @ConditionalOnProperty("app.cache.valkey.host")
+  public DistributedLease distributedLease(
+      StringRedisTemplate stringCacheTemplate,
+      RedisMessageListenerContainer leaseListenerContainer) {
+    return new ValkeyLease(stringCacheTemplate, leaseListenerContainer);
   }
 
   @Bean
