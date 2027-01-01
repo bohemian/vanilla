@@ -9,10 +9,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vanilla.cache.DiscountedProductsLuaScript;
-import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.dto.DiscountedProduct;
 import vanilla.entity.Product;
+import vanilla.lease.CacheLease;
 import vanilla.messaging.MessagePublisher;
 import vanilla.messaging.PriceChangeEvent;
 import vanilla.messaging.PriceEvictEvent;
@@ -23,7 +23,6 @@ public class ProductService {
 
   private final ProductRepository productRepository;
   private final Optional<ProductPriceCacheService> priceCache;
-  private final Optional<PriceHistoryCacheService> priceHistoryCache;
   private final Optional<DiscountedProductsLuaScript> luaScript;
   private final ApplicationEventPublisher eventPublisher;
   private final Optional<MessagePublisher> messagePublisher;
@@ -31,13 +30,11 @@ public class ProductService {
   public ProductService(
       ProductRepository productRepository,
       Optional<ProductPriceCacheService> priceCache,
-      Optional<PriceHistoryCacheService> priceHistoryCache,
       Optional<DiscountedProductsLuaScript> luaScript,
       ApplicationEventPublisher eventPublisher,
       Optional<MessagePublisher> messagePublisher) {
     this.productRepository = productRepository;
     this.priceCache = priceCache;
-    this.priceHistoryCache = priceHistoryCache;
     this.luaScript = luaScript;
     this.eventPublisher = eventPublisher;
     this.messagePublisher = messagePublisher;
@@ -78,6 +75,7 @@ public class ProductService {
         .collect(Collectors.toList());
   }
 
+  @CacheLease("product")
   @Transactional
   public Product createProduct(String code, String name, int priceCents) {
     Product product = new Product();
@@ -86,10 +84,10 @@ public class ProductService {
     product.setPriceCents(priceCents);
     Product saved = productRepository.save(product);
     publishPriceChange(code, priceCents);
-    priceHistoryCache.ifPresent(c -> c.reload(code));
     return saved;
   }
 
+  @CacheLease("product")
   @Transactional
   public Optional<Product> updateProduct(String code, String name, int priceCents) {
     Optional<Product> updated =
@@ -103,7 +101,6 @@ public class ProductService {
                 });
     if (updated.isPresent()) {
       publishPriceChange(code, priceCents);
-      priceHistoryCache.ifPresent(c -> c.reload(code));
     }
     return updated;
   }
@@ -151,13 +148,13 @@ public class ProductService {
         .toList();
   }
 
+  @CacheLease("product")
   @Transactional
   public boolean deleteProduct(String code) {
     productRepository.deleteHistoryByProductCode(code);
     boolean deleted = productRepository.deleteByCodeNative(code) > 0;
     if (deleted) {
       eventPublisher.publishEvent(new PriceEvictEvent(code));
-      priceHistoryCache.ifPresent(c -> c.evictHistory(code));
     }
     return deleted;
   }
