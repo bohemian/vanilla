@@ -279,6 +279,7 @@ dependencies {
     implementation "org.projectlombok:lombok:$lombokVersion"
     annotationProcessor "org.projectlombok:lombok:$lombokVersion"
 
+    implementation 'org.aspectj:aspectjweaver'
     implementation "org.springframework.boot:spring-boot-starter-web:$springVersion"
     implementation "org.springframework.boot:spring-boot-starter-validation:$springVersion"
     implementation "org.springframework.boot:spring-boot-starter-actuator:$springVersion"

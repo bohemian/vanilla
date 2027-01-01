@@ -12,6 +12,7 @@ import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.ProductPriceCacheService;
 import vanilla.dto.DiscountedProduct;
 import vanilla.entity.Product;
+import vanilla.lease.CacheLease;
 import vanilla.messaging.MessagePublisher;
 import vanilla.messaging.PriceChangeEvent;
 import vanilla.messaging.PriceEvictEvent;
@@ -74,6 +75,7 @@ public class ProductService {
         .collect(Collectors.toList());
   }
 
+  @CacheLease("product")
   @Transactional
   public Product createProduct(String code, String name, int priceCents) {
     Product product = new Product();
@@ -85,6 +87,7 @@ public class ProductService {
     return saved;
   }
 
+  @CacheLease("product")
   @Transactional
   public Optional<Product> updateProduct(String code, String name, int priceCents) {
     Optional<Product> updated =
@@ -145,6 +148,7 @@ public class ProductService {
         .toList();
   }
 
+  @CacheLease("product")
   @Transactional
   public boolean deleteProduct(String code) {
     productRepository.deleteHistoryByProductCode(code);
