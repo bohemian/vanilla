@@ -4,7 +4,7 @@ plugins {
     id 'jacoco'
     id 'pmd'
     id 'maven-publish'
-    id 'org.springframework.boot' version '4.0.6'
+    id 'org.springframework.boot' version '4.2.1'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'com.diffplug.spotless' version '8.12.0'
     id 'com.github.spotbugs' version '6.1.11'
@@ -29,7 +29,7 @@ plugins {
 // Spring Boot BOM at the current version. Remove each line once the Boot BOM
 // ships a version at or above the pinned value.
 ext['tomcat.version']           = '11.0.29'      // CVE RewriteValve, auth bypass, header validation
-ext['spring-framework.version'] = '7.0.9'        // CVE SSE stream corruption, XsltView path traversal
+// spring-framework.version removed: Spring Boot 4.2.1 ships Spring Framework 7.2.x which includes the fix
 ext['freemarker.version']       = '2.3.35'       // CVE path-traversal in template loading
 ext['netty.version']            = '4.2.17.Final' // CVE SNI routing bypass
 ext['httpclient5.version']      = '5.6.4'        // CVE hostname verification bypass
@@ -288,7 +288,7 @@ dependencies {
     implementation "org.postgresql:postgresql:$postgresqlDriverVersion"
     implementation "org.flywaydb:flyway-core:13.13.0"
     implementation "org.flywaydb:flyway-database-postgresql:13.13.0"
-    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3"
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1"
     // Circuit breaker — core library only; no Spring Boot auto-configuration needed.
     implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
     // DynamoDB — shared idempotency store for multi-replica deployments.

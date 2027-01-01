@@ -12,6 +12,7 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
 import vanilla.cache.DiscountedProductsLuaScript;
 import vanilla.cache.PriceHistoryCacheService;
 import vanilla.cache.ProductPriceCacheService;
@@ -69,8 +70,10 @@ public class CacheConfig {
   public PriceHistoryCacheService priceHistoryCacheService(
       StringRedisTemplate stringCacheTemplate,
       ProductPriceHistoryRepository historyRepository,
-      ProductRepository productRepository) {
-    return new PriceHistoryCacheService(stringCacheTemplate, historyRepository, productRepository);
+      ProductRepository productRepository,
+      ObjectMapper objectMapper) {
+    return new PriceHistoryCacheService(
+        stringCacheTemplate, historyRepository, productRepository, objectMapper);
   }
 
   @Bean

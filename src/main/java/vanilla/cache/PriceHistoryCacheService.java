@@ -1,15 +1,13 @@
 package vanilla.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.annotation.PostConstruct;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import vanilla.entity.ProductPriceHistory;
 import vanilla.entity.ProductStatus;
 import vanilla.repository.ProductPriceHistoryRepository;
@@ -47,14 +45,12 @@ public class PriceHistoryCacheService extends AbstractCache {
   public PriceHistoryCacheService(
       StringRedisTemplate template,
       ProductPriceHistoryRepository historyRepository,
-      ProductRepository productRepository) {
+      ProductRepository productRepository,
+      ObjectMapper objectMapper) {
     super(template);
     this.historyRepository = historyRepository;
     this.productRepository = productRepository;
-    this.objectMapper =
-        new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    this.objectMapper = objectMapper;
   }
 
   @Override
@@ -127,7 +123,7 @@ public class PriceHistoryCacheService extends AbstractCache {
               new PricePeriod(h.getPriceCents(), h.getStartedAt(), endedAt));
       double score = endedAt.toEpochSecond(ZoneOffset.UTC);
       template().opsForZSet().add(keyPrefix() + code, json, score);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       log.warn("Failed to serialize price period for '{}': {}", code, e.getMessage());
     } catch (Exception e) {
       log.warn("Cache ZSet write failed for '{}{}': {}", keyPrefix(), code, e.getMessage());
