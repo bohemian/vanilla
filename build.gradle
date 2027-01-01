@@ -4,9 +4,9 @@ plugins {
     id 'jacoco'
     id 'pmd'
     id 'maven-publish'
-    id 'org.springframework.boot' version '4.0.6'
+    id 'org.springframework.boot' version '4.2.1'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'com.diffplug.spotless' version '7.0.3'
+    id 'com.diffplug.spotless' version '8.12.0'
     id 'com.github.spotbugs' version '6.1.11'
     id 'info.solidsoft.pitest' version '1.19.0'
     // Generates openapi.json at build time by booting the app against H2 in-memory DB.
@@ -29,7 +29,7 @@ plugins {
 // Spring Boot BOM at the current version. Remove each line once the Boot BOM
 // ships a version at or above the pinned value.
 ext['tomcat.version']           = '11.0.29'      // CVE RewriteValve, auth bypass, header validation
-ext['spring-framework.version'] = '7.0.9'        // CVE SSE stream corruption, XsltView path traversal
+// spring-framework.version removed: Spring Boot 4.2.1 ships Spring Framework 7.2.x which includes the fix
 ext['freemarker.version']       = '2.3.35'       // CVE path-traversal in template loading
 ext['netty.version']            = '4.2.17.Final' // CVE SNI routing bypass
 ext['httpclient5.version']      = '5.6.4'        // CVE hostname verification bypass
@@ -286,11 +286,11 @@ dependencies {
     implementation "org.springframework.boot:spring-boot-starter-jdbc:$springVersion"
     implementation "org.springframework.boot:spring-boot-autoconfigure:$springVersion"
     implementation "org.postgresql:postgresql:$postgresqlDriverVersion"
-    implementation "org.flywaydb:flyway-core:11.20.0"
-    implementation "org.flywaydb:flyway-database-postgresql:11.20.0"
-    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9"
+    implementation "org.flywaydb:flyway-core:13.13.0"
+    implementation "org.flywaydb:flyway-database-postgresql:13.13.0"
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1"
     // Circuit breaker — core library only; no Spring Boot auto-configuration needed.
-    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.3.0'
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
     // DynamoDB — shared idempotency store for multi-replica deployments.
     // Activated when APP_IDEMPOTENCY_DYNAMODB_TABLE_NAME is set; in-memory store used otherwise.
     implementation platform('software.amazon.awssdk:bom:2.29.0')

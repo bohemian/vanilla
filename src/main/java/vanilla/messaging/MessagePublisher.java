@@ -1,10 +1,10 @@
 package vanilla.messaging;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Wraps any event in a {@link CloudEventEnvelope}, serialises it as JSON, and sends it to the
@@ -33,7 +33,7 @@ public class MessagePublisher {
       client.sendMessage(
           SendMessageRequest.builder().queueUrl(destination).messageBody(body).build());
       log.debug("Published {} as CloudEvent {}", event.getClass().getSimpleName(), envelope.id());
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       log.error(
           "Failed to serialise {} for SQS: {}", event.getClass().getSimpleName(), e.getMessage());
     } catch (Exception e) {

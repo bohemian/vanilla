@@ -1,7 +1,5 @@
 package vanilla.service;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -16,6 +14,8 @@ import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import vanilla.dto.ExchangeRates;
 import vanilla.dto.ProductPrice;
 import vanilla.entity.Product;
@@ -37,14 +37,14 @@ public class ExchangeRateService {
 
   private final CircuitBreaker circuitBreaker;
   private final HttpClient httpClient;
-  private final ObjectMapper objectMapper;
+  private final JsonMapper objectMapper;
   private final String frankfurterUrl;
 
   public ExchangeRateService(
       @Value("${app.frankfurter.url:https://api.frankfurter.app}") String frankfurterUrl) {
     this.frankfurterUrl = frankfurterUrl;
     this.objectMapper =
-        new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     CircuitBreakerConfig config =
         CircuitBreakerConfig.custom()

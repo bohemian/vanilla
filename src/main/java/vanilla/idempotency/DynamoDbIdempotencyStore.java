@@ -1,8 +1,5 @@
 package vanilla.idempotency;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +12,9 @@ import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedExce
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * DynamoDB-backed idempotency store for multi-replica deployments.
@@ -91,7 +91,7 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
       rawHeaders.forEach(httpHeaders::set);
 
       return Optional.of(new ResponseEntity<>(body, httpHeaders, statusCode));
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       log.error("Failed to deserialise idempotency entry for key '{}': {}", key, e.getMessage());
       return Optional.empty();
     }
@@ -125,7 +125,7 @@ public class DynamoDbIdempotencyStore implements IdempotencyStore {
       // Another pod stored this key first — the first response is already in the table.
       log.debug(
           "Idempotency key '{}' already stored by another pod; discarding duplicate write", key);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       log.error("Failed to serialise idempotency entry for key '{}': {}", key, e.getMessage());
     }
   }
