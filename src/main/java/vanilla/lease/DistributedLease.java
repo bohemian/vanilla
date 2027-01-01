@@ -33,6 +33,18 @@ public interface DistributedLease {
   /**
    * Releases the lease only if held by this instance. Safe to call even when not held — it is a
    * no-op in that case. On store error the lease will expire naturally via its TTL.
+   *
+   * <p>Implementations should signal any waiting callers (e.g. via pub/sub) so they can retry
+   * acquisition immediately rather than waiting out their full polling interval.
    */
   void release(String name);
+
+  /**
+   * Blocks until a release is signalled for {@code name} or {@code timeout} elapses, whichever
+   * comes first. Used by callers that failed to acquire the lease so they can retry promptly.
+   *
+   * <p>Implementations should use an external, cross-pod signal (e.g. Valkey pub/sub) rather than
+   * any in-JVM construct, so this works correctly in horizontally-scaled deployments.
+   */
+  void awaitRelease(String name, Duration timeout) throws InterruptedException;
 }
