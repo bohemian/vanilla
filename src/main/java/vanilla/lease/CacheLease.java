@@ -50,5 +50,5 @@ public @interface CacheLease {
   String id() default "";
 
   /** Lease TTL in seconds. The lease auto-expires if the JVM crashes before release. */
-  long ttlSeconds() default 30;
+  long ttlSeconds() default 10;
 }
